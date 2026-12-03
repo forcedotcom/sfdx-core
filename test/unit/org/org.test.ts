@@ -27,6 +27,7 @@ import { Transport } from '@jsforce/jsforce-node/lib/transport';
 import { SinonSpy, SinonStub } from 'sinon';
 import { Org, SandboxEvents, SandboxInfo, SandboxProcessObject, SandboxUserAuthResponse } from '../../../src/org/org';
 import { AuthInfo } from '../../../src/org/authInfo';
+import { DpopKey } from '../../../src/crypto/dpop';
 import {} from '../../../src/org/connection';
 import { Connection, SingleRecordQueryErrors } from '../../../src/org/connection';
 import { Config } from '../../../src/config/config';
@@ -1674,6 +1675,83 @@ describe('Org Tests', () => {
           expect(error.message).to.include('disk full');
           expect(error.cause).to.equal(writeErr);
         }
+      });
+    });
+
+    describe('writeSandboxAuthFile DPoP', () => {
+      const sandboxProcess = { Id: '0GR1Q000000LVf8WAG', SandboxName: 'test-sandbox' } as SandboxProcessObject;
+      const sandboxRes = {
+        authUserName: 'sandbox@example.com.test',
+        authCode: 'sandbox-auth-code',
+        loginUrl: 'https://test.salesforce.com',
+        instanceUrl: 'https://sandbox.my.salesforce.com',
+      };
+      let createStub: SinonStub;
+
+      beforeEach(() => {
+        const sandboxAuthInfo = { save: $$.SANDBOX.stub().resolves(), getFields: () => ({ orgId: '00Dsandbox' }) };
+        createStub = stubMethod($$.SANDBOX, AuthInfo, 'create').resolves(sandboxAuthInfo);
+        stubMethod($$.SANDBOX, prod, 'setSandboxConfig').resolves(prod);
+        stubMethod($$.SANDBOX, prod.getConnection(), 'getAuthInfoFields').returns({
+          username: prodTestData.username,
+          clientId: 'connected-app',
+          privateKey: 'path/to/server.key',
+          dpopKeyReference: 'prod-key-reference',
+        });
+      });
+
+      // @ts-expect-error because private method
+      const writeAuthFile = (): Promise<void> => prod.writeSandboxAuthFile(sandboxProcess, sandboxRes);
+
+      it("leaves the DPoP mode to AuthInfo, which follows the production org, and never passes the production org's key", async () => {
+        await writeAuthFile();
+
+        const [options] = createStub.firstCall.args as [AuthInfo.Options];
+        expect(options).to.include({ parentUsername: prodTestData.username });
+        expect(options).to.not.have.property('dpop');
+        expect(options).to.not.have.property('dpopKey');
+        expect(options.oauth2Options).to.not.have.property('dpopKeyReference');
+      });
+
+      it('passes on the error that names the production org when the app requires DPoP', async () => {
+        const dpopRequired = new SfError('requires DPoP', 'DpopRequiredForChildOrgError');
+        createStub.rejects(dpopRequired);
+
+        try {
+          await shouldThrow(writeAuthFile());
+        } catch (e) {
+          expect(e).to.equal(dpopRequired);
+        }
+      });
+
+      it("deletes a refreshed sandbox's old DPoP key before removing its auth file", async () => {
+        const stateAggregator = await StateAggregator.getInstance();
+        const oldSandbox = { username: sandboxRes.authUserName, dpopKeyReference: 'old-sandbox-key' };
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'read').resolves(oldSandbox);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'readAll').resolves([oldSandbox]);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'get').returns(oldSandbox);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'getAll').returns([oldSandbox]);
+        const deleteKeyStub = stubMethod($$.SANDBOX, DpopKey, 'delete').resolves();
+
+        await writeAuthFile();
+
+        expect(deleteKeyStub.calledOnceWith('old-sandbox-key')).to.be.true;
+        expect(deleteKeyStub.calledBefore($$.stubs.configRemove)).to.be.true;
+      });
+
+      it("keeps a refreshed sandbox's old DPoP key when another authorization also uses it", async () => {
+        const stateAggregator = await StateAggregator.getInstance();
+        const oldSandbox = { username: sandboxRes.authUserName, dpopKeyReference: 'shared-key' };
+        const other = { username: 'other@example.com', dpopKeyReference: 'shared-key' };
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'read').resolves(oldSandbox);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'readAll').resolves([oldSandbox, other]);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'get').returns(oldSandbox);
+        stubMethod($$.SANDBOX, stateAggregator.orgs, 'getAll').returns([oldSandbox, other]);
+        const deleteKeyStub = stubMethod($$.SANDBOX, DpopKey, 'delete').resolves();
+
+        await writeAuthFile();
+
+        expect(deleteKeyStub.called).to.be.false;
       });
     });
 

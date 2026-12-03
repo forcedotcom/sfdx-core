@@ -723,4 +723,35 @@ describe('authorizeScratchOrg', () => {
       expect(error.toString()).to.include('Timeout');
     }
   });
+
+  describe('DPoP', () => {
+    it("leaves the DPoP mode to AuthInfo and never passes the Dev Hub's DPoP key reference", async () => {
+      hubOrgStub.isDevHubOrg.returns(true);
+      connectionStub.getAuthInfoFields.returns({ privateKey, dpopKeyReference: 'hub-key-reference' });
+
+      await authorizeScratchOrg({ scratchOrgInfoComplete: TEMPLATE_SCRATCH_ORG_INFO, hubOrg: hubOrgStub });
+
+      const [options] = authInfoStub.firstCall.args as [AuthInfo.Options];
+      expect(options).to.include({ parentUsername: username });
+      expect(options).to.not.have.property('dpop');
+      expect(options).to.not.have.property('dpopKey');
+      expect(options.oauth2Options).to.not.have.property('dpopKeyReference');
+    });
+
+    it("doesn't retry a login that the app rejects for DPoP the parent org doesn't use", async () => {
+      hubOrgStub.isDevHubOrg.returns(true);
+      authInfoStub.restore();
+      const dpopRequired = Object.assign(new Error('requires DPoP'), { name: 'DpopRequiredForChildOrgError' });
+      authInfoStub = stubMethod(sandbox, AuthInfo, 'create').rejects(dpopRequired);
+      // No LoginUrl, so there is no fallback login either.
+      const scratchOrgInfoComplete = { ...TEMPLATE_SCRATCH_ORG_INFO, LoginUrl: '' };
+
+      try {
+        await shouldThrow(authorizeScratchOrg({ scratchOrgInfoComplete, hubOrg: hubOrgStub, retry: 3 }));
+      } catch (error) {
+        expect(error).to.equal(dpopRequired);
+      }
+      expect(authInfoStub.callCount).to.equal(1);
+    });
+  });
 });

@@ -48,6 +48,7 @@ import { StatusResult } from '../status/types';
 import { Connection, SingleRecordQueryErrors } from './connection';
 import { determineOrg } from './determineOrg';
 import { AuthFields, AuthInfo } from './authInfo';
+import { removeUnsharedDpopKey } from './authRemover';
 import { scratchOrgCreate, ScratchOrgCreateOptions, ScratchOrgCreateResult } from './scratchOrgCreate';
 import { OrgConfigProperties } from './orgConfigProperties';
 
@@ -1660,7 +1661,12 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
       // because it doesn't want to overwrite existing auth files.
       const stateAggregator = await StateAggregator.getInstance();
       try {
-        await stateAggregator.orgs.read(sandboxRes.authUserName);
+        const existing = await stateAggregator.orgs.read(sandboxRes.authUserName);
+        // The refreshed sandbox gets a new login, so the old one's DPoP key would otherwise be left behind.
+        if (existing?.dpopKeyReference) {
+          await stateAggregator.orgs.readAll();
+          await removeUnsharedDpopKey(stateAggregator, sandboxRes.authUserName, this.logger);
+        }
         await stateAggregator.orgs.remove(sandboxRes.authUserName);
       } catch (e) {
         // ignore since this is only for deleting existing auth files.
