@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796328644136,
+  "lastUpdate": 1796334932469,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - windows-latest": [
@@ -48570,6 +48570,72 @@ window.BENCHMARK_DATA = {
             "range": "±10.93%",
             "unit": "ops/sec",
             "extra": "61 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jfeingold@salesforce.com",
+            "name": "Jamie Feingold",
+            "username": "jfeingold35"
+          },
+          "committer": {
+            "email": "jfeingold@salesforce.com",
+            "name": "Jamie Feingold",
+            "username": "jfeingold35"
+          },
+          "distinct": true,
+          "id": "9d568b411f84eb7c0b880aee482de246eb03fc10",
+          "message": "feat: log child orgs in with their parent org's DPoP mode\n\nA scratch org or sandbox JWT login now uses DPoP when the parent org's\nauthorization has a DPoP key, and Bearer otherwise. An explicit dpop\noption still wins, and a re-mint keeps the authorization's mode.\n\n- Generate the DPoP key only after the login URLs are validated, and\n  log a warning when an unused key can't be deleted.\n- Throw DpopRequiredForChildOrgError, naming both orgs, when the app\n  requires DPoP but the parent doesn't use it; don't retry it in\n  scratch org authorization.\n- Delete the old login's unshared DPoP key when a sandbox refresh\n  replaces its auth file, via a new exported removeUnsharedDpopKey.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T15:42:25-06:00",
+          "tree_id": "4508f5cdb13755564bdf68f33d807567f4132e4b",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/9d568b411f84eb7c0b880aee482de246eb03fc10"
+        },
+        "date": 1796334922575,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 755558,
+            "range": "±0.81%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 186729,
+            "range": "±173.64%",
+            "unit": "ops/sec",
+            "extra": "48 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 1292878,
+            "range": "±9.14%",
+            "unit": "ops/sec",
+            "extra": "75 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 26452,
+            "range": "±203.38%",
+            "unit": "ops/sec",
+            "extra": "18 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 633280,
+            "range": "±4.86%",
+            "unit": "ops/sec",
+            "extra": "66 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 543517,
+            "range": "±11.97%",
+            "unit": "ops/sec",
+            "extra": "62 samples"
           }
         ]
       }
