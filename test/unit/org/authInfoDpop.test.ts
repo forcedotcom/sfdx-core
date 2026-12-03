@@ -19,14 +19,16 @@ import jwt from 'jsonwebtoken';
 import { stubMethod } from '@salesforce/ts-sinon';
 import { expect, config as chaiConfig } from 'chai';
 import { OAuth2 } from '@jsforce/jsforce-node';
-import { AuthInfo } from '../../../src/org/authInfo';
+import { AuthFields, AuthInfo } from '../../../src/org/authInfo';
 import * as determineOrgModule from '../../../src/org/determineOrg';
 import { DpopKey } from '../../../src/crypto/dpop';
+import { Logger } from '../../../src/logger/logger';
 import { SfdcUrl } from '../../../src/util/sfdcUrl';
 import { shouldThrow, TestContext } from '../../../src/testSetup';
 import {
   DpopMockOrg,
   expectedAccessTokenHash,
+  expectNoLeakedKeys,
   FakeResponse,
   getHeader,
   InMemorySecretStore,
@@ -333,8 +335,7 @@ describe('AuthInfo DPoP', () => {
       expect(fields.accessToken).to.equal('new-access');
       expect(fields.tokenType).to.equal('Bearer');
       expect(fields.dpopKeyReference).to.match(UUID_PATTERN);
-      expect([...keychain.secrets.keys()].some((key) => key.endsWith(`:${fields.dpopKeyReference as string}`))).to.be
-        .true;
+      expect(keychain.hasDpopKey(fields.dpopKeyReference as string)).to.be.true;
 
       const [token, devHub] = requests;
       expect(requests).to.have.length(2);
@@ -444,6 +445,258 @@ describe('AuthInfo DPoP', () => {
       const devHub = requests.find(isTo(DEVHUB_QUERY)) as RecordedRequest;
       expect(getHeader(devHub.headers, 'Authorization')).to.equal('DPoP new-access');
       expectResourceProof(devHub, 'new-access', 'jwt-token-nonce');
+    });
+
+    const rejectJwt = (): void => {
+      stubTransport($$.SANDBOX, [
+        urlIncludes(TOKEN_PATH, () => ({
+          statusCode: 400,
+          body: { error: 'invalid_grant', error_description: "user hasn't approved this consumer" },
+        })),
+      ]);
+    };
+
+    it('deletes the DPoP key it generated when the JWT login fails', async () => {
+      rejectJwt();
+
+      try {
+        await shouldThrow(jwtAuth());
+      } catch (e) {
+        expect(e).to.have.property('name', 'JwtAuthError');
+      }
+      expectNoLeakedKeys(keychain);
+      expect(keychain.deleted).to.have.length(1);
+    });
+
+    it('logs a warning and keeps the login error when the unused DPoP key cannot be deleted', async () => {
+      rejectJwt();
+      stubMethod($$.SANDBOX, DpopKey, 'delete').rejects(new Error('keychain locked'));
+      const warn = $$.SANDBOX.spy(Logger.prototype, 'warn');
+
+      try {
+        await shouldThrow(jwtAuth());
+      } catch (e) {
+        expect(e).to.have.property('name', 'JwtAuthError');
+      }
+      expect(warn.calledWithMatch('Unable to delete the unused DPoP key: keychain locked')).to.be.true;
+    });
+
+    it('generates no DPoP key when the login URL is invalid', async () => {
+      try {
+        await shouldThrow(
+          AuthInfo.create({
+            username: JWT_USERNAME,
+            oauth2Options: { clientId: 'connected-app', privateKey: 'path/to/server.key', loginUrl: 'not a url' },
+          })
+        );
+      } catch (e) {
+        expect(e).to.be.an('error');
+      }
+      expectNoLeakedKeys(keychain);
+      expect(keychain.deleted).to.be.empty;
+    });
+
+    it('proves a JWT login with a DPoP key passed in by the caller', async () => {
+      const { requests } = stubTransport($$.SANDBOX, [
+        urlIncludes(TOKEN_PATH, () => ok({ ...JWT_TOKEN, token_type: 'DPoP' })),
+        urlIncludes(DEVHUB_QUERY, () => ok({ records: [] })),
+      ]);
+      const dpopKey = await DpopKey.generate();
+
+      const authInfo = await AuthInfo.create({
+        username: JWT_USERNAME,
+        oauth2Options: { clientId: 'connected-app', privateKey: 'path/to/server.key', loginUrl: LOGIN },
+        dpopKey,
+      });
+
+      expect(authInfo.getFields(true).dpopKeyReference).to.equal(dpopKey.keyReference);
+      const token = requests.find(isTo(TOKEN_PATH)) as RecordedRequest;
+      expectTokenProof(token);
+      expect(proofOf(token).header.jwk).to.deep.equal(dpopKey.publicJwk);
+    });
+
+    it('keeps a DPoP key passed in by the caller when the JWT login fails', async () => {
+      rejectJwt();
+      const dpopKey = await DpopKey.generate();
+
+      try {
+        await shouldThrow(
+          AuthInfo.create({
+            username: JWT_USERNAME,
+            oauth2Options: { clientId: 'connected-app', privateKey: 'path/to/server.key', loginUrl: LOGIN },
+            dpopKey,
+          })
+        );
+      } catch (e) {
+        expect(e).to.have.property('name', 'JwtAuthError');
+      }
+      expect(keychain.deleted).to.be.empty;
+      expect(keychain.hasDpopKey(dpopKey.keyReference)).to.be.true;
+    });
+
+    it("keeps the authorization's own DPoP key when re-minting its access token fails", async () => {
+      const dpopKey = await DpopKey.generate();
+      const testOrg = new DpopMockOrg({
+        tokenType: 'DPoP',
+        dpopKeyReference: dpopKey.keyReference,
+        privateKey: 'path/to/server.key',
+        clientId: 'connected-app',
+        loginUrl: LOGIN,
+      });
+      testOrg.refreshToken = undefined;
+      await $$.stubAuths(testOrg);
+      rejectJwt();
+      const authInfo = await AuthInfo.create({ username: testOrg.username });
+      const callback = $$.SANDBOX.stub().resolves();
+
+      // @ts-expect-error because private method
+      await authInfo.refreshFn(null, callback);
+
+      expect(callback.firstCall.args[0]).to.be.an('error');
+      expect(keychain.deleted).to.be.empty;
+      expect(keychain.hasDpopKey(dpopKey.keyReference)).to.be.true;
+    });
+
+    describe('scratch orgs and sandboxes', () => {
+      const PARENT_USERNAME = 'parent@example.com';
+      const PARENT_KEY_REFERENCE = 'parent-key-reference';
+      let parentFields: AuthFields;
+
+      beforeEach(() => {
+        parentFields = { clientId: 'connected-app', privateKey: 'path/to/server.key' };
+        stubMethod($$.SANDBOX, AuthInfo.prototype, 'loadDecryptedAuthFromConfig').callsFake(() => parentFields);
+      });
+
+      const childLogin = (options: Partial<AuthInfo.Options> = {}): Promise<AuthInfo> =>
+        AuthInfo.create({
+          username: JWT_USERNAME,
+          parentUsername: PARENT_USERNAME,
+          oauth2Options: { loginUrl: LOGIN },
+          ...options,
+        });
+
+      const acceptChildLogin = (tokenType: string): RecordedRequest[] =>
+        stubTransport($$.SANDBOX, [
+          urlIncludes(TOKEN_PATH, () => ok({ ...JWT_TOKEN, token_type: tokenType })),
+          urlIncludes(DEVHUB_QUERY, () => ok({ records: [] })),
+        ]).requests;
+
+      const requireDpop = (): void => {
+        stubTransport($$.SANDBOX, [
+          urlIncludes(TOKEN_PATH, () => ({
+            statusCode: 400,
+            body: { error: 'invalid_request', error_description: 'app requires proof of possession' },
+          })),
+        ]);
+      };
+
+      it("logs in to a child org with its own DPoP key when the parent's authorization has one", async () => {
+        parentFields.dpopKeyReference = PARENT_KEY_REFERENCE;
+        const requests = acceptChildLogin('DPoP');
+
+        const fields = (await childLogin()).getFields(true);
+
+        expect(fields.tokenType).to.equal('DPoP');
+        expect(fields.dpopKeyReference).to.match(UUID_PATTERN).and.not.equal(PARENT_KEY_REFERENCE);
+        expect(keychain.hasDpopKey(fields.dpopKeyReference as string)).to.be.true;
+        expectTokenProof(requests.find(isTo(TOKEN_PATH)) as RecordedRequest);
+      });
+
+      it("logs in to a child org without DPoP when the parent's authorization has no DPoP key", async () => {
+        const requests = acceptChildLogin('Bearer');
+
+        const fields = (await childLogin()).getFields(true);
+
+        expect(fields.dpopKeyReference).to.be.undefined;
+        expectNoLeakedKeys(keychain);
+        expect(getHeader(requests[0].headers, 'DPoP')).to.be.undefined;
+      });
+
+      it('lets an explicit dpop option override the parent org', async () => {
+        acceptChildLogin('Bearer');
+        expect((await childLogin({ dpop: true })).getFields(true).dpopKeyReference).to.match(UUID_PATTERN);
+      });
+
+      it('lets an explicit dpop: false override a DPoP parent org', async () => {
+        parentFields.dpopKeyReference = PARENT_KEY_REFERENCE;
+        const requests = acceptChildLogin('Bearer');
+
+        expect((await childLogin({ dpop: false })).getFields(true).dpopKeyReference).to.be.undefined;
+        expect(getHeader(requests[0].headers, 'DPoP')).to.be.undefined;
+      });
+
+      it('exchanges the auth code of a web-login parent without DPoP, even when the parent uses DPoP', async () => {
+        parentFields = { clientId: 'connected-app', dpopKeyReference: PARENT_KEY_REFERENCE };
+        const { requests } = stubTransport($$.SANDBOX, [
+          urlIncludes(TOKEN_PATH, () => ok(TOKEN_OK)),
+          ...identityRoutes,
+          urlIncludes(DEVHUB_QUERY, () => ok({ records: [] })),
+        ]);
+
+        const fields = (
+          await childLogin({ oauth2Options: { loginUrl: LOGIN, authCode: 'signup-code', redirectUri: REDIRECT_URI } })
+        ).getFields(true);
+
+        expect(new URLSearchParams(requests[0].body).get('grant_type')).to.equal('authorization_code');
+        expect(getHeader(requests[0].headers, 'DPoP')).to.be.undefined;
+        expect(fields.dpopKeyReference).to.be.undefined;
+        expectNoLeakedKeys(keychain);
+      });
+
+      it('deletes the key it generated when a DPoP child login fails', async () => {
+        parentFields.dpopKeyReference = PARENT_KEY_REFERENCE;
+        rejectJwt();
+
+        try {
+          await shouldThrow(childLogin());
+        } catch (e) {
+          expect(e).to.have.property('name', 'JwtAuthError');
+        }
+        expectNoLeakedKeys(keychain);
+      });
+
+      it('tells the user the parent org is why the child login has no DPoP when the app requires DPoP', async () => {
+        requireDpop();
+
+        try {
+          await shouldThrow(childLogin());
+        } catch (e) {
+          expect(e).to.have.property('name', 'DpopRequiredForChildOrgError');
+          expect(e).to.have.property('message').that.includes(PARENT_USERNAME).and.includes(JWT_USERNAME);
+          expect(e).to.have.nested.property('cause.message', 'app requires proof of possession');
+          const { actions } = e as { actions: string[] };
+          expect(actions[0]).to.include(PARENT_USERNAME).and.include('sf org resume');
+          expect(actions[1]).to.include(JWT_USERNAME);
+        }
+      });
+
+      it('asks for a new session, not the parent, when re-minting a Bearer child org is rejected for DPoP', async () => {
+        const testOrg = new DpopMockOrg({
+          privateKey: 'path/to/server.key',
+          clientId: 'connected-app',
+          loginUrl: LOGIN,
+        });
+        testOrg.refreshToken = undefined;
+        await $$.stubAuths(testOrg);
+        const authInfo = await AuthInfo.create({ username: testOrg.username, parentUsername: PARENT_USERNAME });
+        requireDpop();
+        const callback = $$.SANDBOX.stub().resolves();
+
+        // @ts-expect-error because private method
+        await authInfo.refreshFn(null, callback);
+
+        expect(callback.firstCall.args[0]).to.have.property('name', 'DpopRequiredForSessionError');
+      });
+
+      it("doesn't blame the parent org when the caller opted the child login out of DPoP", async () => {
+        requireDpop();
+
+        try {
+          await shouldThrow(childLogin({ dpop: false }));
+        } catch (e) {
+          expect(e).to.have.property('name', 'DpopRequiredForLoginError');
+        }
+      });
     });
   });
 

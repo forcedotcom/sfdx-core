@@ -50,6 +50,15 @@ The app requires DPoP, so you can't log in to it without DPoP.
 
 - Log in again without "--no-dpop".
 
+# dpopRequiredForChildOrg
+
+The app requires DPoP, so you can't log in to %s without DPoP. It tried to log in without DPoP because its parent org, %s, doesn't use DPoP. The org itself was created and doesn't need to be created or refreshed again.
+
+# dpopRequiredForChildOrg.actions
+
+- Log in to %s again with DPoP, for example with "sf org login jwt" without "--no-dpop", and then run "sf org resume scratch" or "sf org resume sandbox" to log in to this org.
+- Or log in to %s directly with "sf org login jwt" without "--no-dpop".
+
 # dpopRequiredForSession
 
 This authorization doesn't use DPoP, but its app requires DPoP. Log in to the org again, for example with "sf org login web" or "sf org login jwt", to get a DPoP session.

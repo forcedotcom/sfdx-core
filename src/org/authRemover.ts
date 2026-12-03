@@ -223,23 +223,42 @@ export class AuthRemover extends AsyncOptionalCreatable<AuthRemoverOptions> {
    * A key that another authorization also references is kept, since deleting it would break that authorization.
    */
   private async removeDpopKey(username: string): Promise<void> {
-    const dpopKeyReference = this.stateAggregator.orgs.get(username)?.dpopKeyReference;
-    if (!dpopKeyReference) return;
-    const sharedWith = this.stateAggregator.orgs
-      .getAll()
-      .filter((org) => org.username !== username && org.dpopKeyReference === dpopKeyReference)
-      .map((org) => org.username);
-    if (sharedWith.length > 0) {
-      this.logger.warn(`Keeping the DPoP key for ${username}, since ${sharedWith.join(', ')} also uses it`);
-      return;
-    }
-    try {
-      await DpopKey.delete(dpopKeyReference);
-    } catch (e) {
-      this.logger.warn(`Unable to delete the DPoP key for ${username}: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    await removeUnsharedDpopKey(this.stateAggregator, username, this.logger);
   }
 }
+
+/**
+ * Deletes the DPoP key that a username's auth file references, unless another auth file also references it, since
+ * deleting it would break that authorization. Call it before removing the auth file, so the key's reference is never
+ * lost. Every auth file must already be read into the state aggregator's cache, for example with `orgs.readAll()`.
+ *
+ * @param stateAggregator The state aggregator whose cached auth files are checked.
+ * @param username The username whose DPoP key is deleted.
+ * @param logger Logs a key that is kept because it is shared, or that can't be deleted.
+ * @returns Resolves once the key is deleted, kept, or found not to exist.
+ * @throws Never. A failure to delete the key is only logged.
+ */
+export const removeUnsharedDpopKey = async (
+  stateAggregator: StateAggregator,
+  username: string,
+  logger: { warn: (message: string) => unknown }
+): Promise<void> => {
+  const dpopKeyReference = stateAggregator.orgs.get(username)?.dpopKeyReference;
+  if (!dpopKeyReference) return;
+  const sharedWith = stateAggregator.orgs
+    .getAll()
+    .filter((org) => org.username !== username && org.dpopKeyReference === dpopKeyReference)
+    .map((org) => org.username);
+  if (sharedWith.length > 0) {
+    logger.warn(`Keeping the DPoP key for ${username}, since ${sharedWith.join(', ')} also uses it`);
+    return;
+  }
+  try {
+    await DpopKey.delete(dpopKeyReference);
+  } catch (e) {
+    logger.warn(`Unable to delete the DPoP key for ${username}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+};
 
 export type AuthRemoverOptions = {
   /** an absolute path to the project root, used to resolve local config; defaults to `process.cwd()` */

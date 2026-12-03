@@ -284,6 +284,10 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
   // Set by the auth flows in initAuthOptions when the authorization is bound to a DPoP key.
   private dpop?: { transport: DpopTransport; tokenType: TokenType };
 
+  // Whether the parent org's authorization has a DPoP key, when this is a scratch org or sandbox login that loaded the
+  // parent's fields. Undefined otherwise.
+  private parentUsesDpop?: boolean;
+
   /**
    * Constructor
    * **Do not directly construct instances of this class -- use {@link AuthInfo.create} instead.**
@@ -1071,6 +1075,7 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
           } else {
             const parentFields = await this.loadDecryptedAuthFromConfig(this.options.parentUsername);
             options.clientId = parentFields.clientId;
+            this.parentUsesDpop = !!parentFields.dpopKeyReference;
 
             if (process.env.SFDX_CLIENT_SECRET) {
               options.clientSecret = process.env.SFDX_CLIENT_SECRET;
@@ -1398,6 +1403,69 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     };
   }
 
+  /** Whether a new JWT login uses DPoP: as the caller says, else as the parent org does, else by default. */
+  private newJwtLoginUsesDpop(): boolean {
+    const { dpop, parentUsername } = this.options;
+    if (dpop === undefined && this.parentUsesDpop !== undefined) {
+      this.logger.debug(
+        `Logging in ${this.parentUsesDpop ? 'with' : 'without'} DPoP, following the parent org ${parentUsername ?? ''}`
+      );
+    }
+    return dpop ?? this.parentUsesDpop ?? true;
+  }
+
+  /**
+   * The key a JWT login proves its requests with, and the same key as `generated` when it was generated for this
+   * login. A re-mint keeps the authorization's mode, like a refresh-token refresh: it reuses the key if there is one,
+   * and otherwise stays Bearer, so an authorization from before DPoP, or one that opted out, isn't switched to DPoP
+   * behind the user's back.
+   */
+  private async resolveJwtDpopKey(
+    dpopKeyReference: string | undefined,
+    remint?: boolean
+  ): Promise<{ key?: DpopKey; generated?: DpopKey }> {
+    if (dpopKeyReference) return { key: await loadSessionDpopKey(dpopKeyReference, this.getUsername()) };
+    if (remint || !this.newJwtLoginUsesDpop()) return {};
+    if (this.options.dpopKey) return { key: this.options.dpopKey };
+    const generated = await DpopKey.generate();
+    return { key: generated, generated };
+  }
+
+  /** The error for a JWT login that failed for every login and audience URL. */
+  private jwtAuthError(authErrors: string[], dpopRequired: Error | undefined, remint?: boolean): SfError {
+    // A re-mint's error reaches the user through jsforce's session refresh, which keeps only the message, so that
+    // message says what to do.
+    if (dpopRequired) {
+      if (remint) return dpopMessages.createError('dpopRequiredForSession', [], [], dpopRequired);
+      const { dpop, parentUsername } = this.options;
+      if (dpop === undefined && this.parentUsesDpop === false && parentUsername) {
+        const username = this.getUsername();
+        return dpopMessages.createError(
+          'dpopRequiredForChildOrg',
+          [username, parentUsername],
+          [parentUsername, username],
+          dpopRequired
+        );
+      }
+      return dpopMessages.createError('dpopRequiredForLogin', [], [], dpopRequired);
+    }
+    // messages.createError expects names to end in `error` and this one says Errors so do it manually.
+    return new SfError(messages.getMessage('jwtAuthErrors', [authErrors.join('\n')]), 'JwtAuthError');
+  }
+
+  /**
+   * Deletes a DPoP key generated for a login that failed. A failure to delete it is only logged, and the key then
+   * stays in the keychain or key file, since no auth file references it.
+   */
+  private async deleteUnusedDpopKey(key: DpopKey | undefined): Promise<void> {
+    if (!key) return;
+    try {
+      await DpopKey.delete(key.keyReference);
+    } catch (e) {
+      this.logger.warn(`Unable to delete the unused DPoP key: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   /** An authorization without DPoP must not keep a previous one's key reference and nonce. */
   private clearStaleDpopFields(): void {
     if (this.dpop) return;
@@ -1428,20 +1496,14 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
       throw messages.createError('missingClientId');
     }
     const privateKeyContents = await this.readJwtKey(ensureString(options.privateKey));
-    // A new JWT login uses DPoP unless the caller opts out. A re-mint keeps the authorization's mode, like a
-    // refresh-token refresh: it reuses the key and nonce if there is a key, and otherwise stays Bearer, so a JWT
-    // authorization from before DPoP, or one that opted out, isn't switched to DPoP behind the user's back.
-    const { dpopKeyReference, dpopNonce } = options;
-    const dpopKey = dpopKeyReference
-      ? await loadSessionDpopKey(dpopKeyReference, this.getUsername())
-      : remint || this.options.dpop === false
-      ? undefined
-      : this.options.dpopKey ?? (await DpopKey.generate());
-    const transport = dpopKey ? this.useDpop(dpopKey, dpopNonce) : undefined;
     const { loginUrl = SfdcUrl.PRODUCTION } = options;
     const url = new SfdcUrl(loginUrl);
     const createdOrgInstance = (this.getFields().createdOrgInstance ?? '').trim().toLowerCase();
     const audienceUrl = await url.getJwtAudienceUrl(createdOrgInstance);
+    // Resolved after the URLs, so a bad login URL can't strand a generated key.
+    const { dpopKeyReference, dpopNonce } = options;
+    const { key: dpopKey, generated } = await this.resolveJwtDpopKey(dpopKeyReference, remint);
+    const transport = dpopKey ? this.useDpop(dpopKey, dpopNonce) : undefined;
     let authFieldsBuilder: JsonMap | undefined;
     const authErrors = [];
     let dpopRequired: Error | undefined;
@@ -1463,19 +1525,9 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
       }
     }
     if (!authFieldsBuilder) {
-      // Without a key, this is a login that opted out of DPoP, or a re-mint of an authorization from before DPoP. A
-      // re-mint's error reaches the user through jsforce's session refresh, which keeps only the message, so that
-      // message says what to do.
-      if (dpopRequired) {
-        throw dpopMessages.createError(
-          remint ? 'dpopRequiredForSession' : 'dpopRequiredForLogin',
-          [],
-          [],
-          dpopRequired
-        );
-      }
-      // messages.createError expects names to end in `error` and this one says Errors so do it manually.
-      throw new SfError(messages.getMessage('jwtAuthErrors', [authErrors.join('\n')]), 'JwtAuthError');
+      // No auth file references a key generated for this login, so nothing else would delete it.
+      await this.deleteUnusedDpopKey(generated);
+      throw this.jwtAuthError(authErrors, dpopRequired, remint);
     }
     const authFields: AuthFields = {
       accessToken: asString(authFieldsBuilder.access_token),
@@ -1791,13 +1843,17 @@ export namespace AuthInfo {
 
     /**
      * The DPoP key that the authorization code was bound to with `dpop_jkt`. The code exchange and every
-     * request made with the resulting tokens are proven with this key.
+     * request made with the resulting tokens are proven with this key. A new JWT login also uses this key instead of
+     * generating one; the caller owns it, so it isn't deleted when the login fails.
      */
     dpopKey?: DpopKey;
 
     /**
      * Set to `false` to log in with JWT without DPoP, for example to use the Streaming API or an access token
      * outside the CLI. A new JWT login uses DPoP by default, and re-minting its access token keeps that choice.
+     * When `parentUsername` is set and `dpop` is omitted, a JWT login follows the parent org: DPoP if the parent's
+     * authorization has a DPoP key, Bearer otherwise. A child that logs in with an auth code, such as a scratch org or
+     * sandbox of a web-login parent, is always Bearer, since its code wasn't issued with `dpop_jkt`.
      */
     dpop?: boolean;
   };

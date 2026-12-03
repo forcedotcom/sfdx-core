@@ -19,11 +19,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import jwt from 'jsonwebtoken';
+import { expect } from 'chai';
 import { SinonSandbox, SinonStub } from 'sinon';
 import { HttpRequest } from '@jsforce/jsforce-node';
 import { Transport } from '@jsforce/jsforce-node/lib/transport';
 import { StreamPromise } from '@jsforce/jsforce-node/lib/util/promise';
-import { DpopKeyStore, SecretReference, SecretStore } from '../../src/crypto/dpopKeyStore';
+import { DPOP_KEYCHAIN_SERVICE, DpopKeyStore, SecretReference, SecretStore } from '../../src/crypto/dpopKeyStore';
 import { AuthInfoConfig } from '../../src/config/authInfoConfig';
 import { Crypto } from '../../src/crypto/crypto';
 import { AuthFields } from '../../src/org/authInfo';
@@ -96,7 +97,17 @@ export class InMemorySecretStore implements SecretStore {
     this.secrets.delete(InMemorySecretStore.keyOf(ref));
     return Promise.resolve();
   }
+
+  /** Whether the DPoP key with this reference is stored. */
+  public hasDpopKey(keyReference: string): boolean {
+    return this.secrets.has(InMemorySecretStore.keyOf({ service: DPOP_KEYCHAIN_SERVICE, account: keyReference }));
+  }
 }
+
+/** Asserts that no DPoP key was left in the keychain, for example by a failed login. */
+export const expectNoLeakedKeys = (keychain: InMemorySecretStore): void => {
+  expect([...keychain.secrets.keys()], 'no DPoP key is left behind').to.be.empty;
+};
 
 /**
  * Stubs DpopKeyStore.create so every DPoP key generated or loaded in the test uses an in-memory keychain.
