@@ -665,7 +665,7 @@ describe('AuthInfo DPoP', () => {
           expect(e).to.have.property('message').that.includes(PARENT_USERNAME).and.includes(JWT_USERNAME);
           expect(e).to.have.nested.property('cause.message', 'app requires proof of possession');
           const { actions } = e as { actions: string[] };
-          expect(actions[0]).to.include(PARENT_USERNAME).and.include('sf org resume');
+          expect(actions[0]).to.include(PARENT_USERNAME).and.include('resume the scratch org or sandbox creation');
           expect(actions[1]).to.include(JWT_USERNAME);
         }
       });
