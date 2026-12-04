@@ -32,7 +32,7 @@ DPoP is enabled but a DPoP key could not be created: %s
 
 # dpopAuthConfiguration.actions
 
-- Log in without DPoP, for example with "sf org login web --no-dpop".
+- Log in again with DPoP disabled.
 
 # dpopSessionUnavailable
 
@@ -48,7 +48,7 @@ The app requires DPoP, so you can't log in to it without DPoP.
 
 # dpopRequiredForLogin.actions
 
-- Log in again without "--no-dpop".
+- Log in again with DPoP enabled.
 
 # dpopRequiredForChildOrg
 
@@ -56,13 +56,13 @@ The app requires DPoP, so you can't log in to %s without DPoP. It tried to log i
 
 # dpopRequiredForChildOrg.actions
 
-- Log in to %s again with DPoP, for example with "sf org login jwt" without "--no-dpop", and then run "sf org resume scratch" or "sf org resume sandbox" to log in to this org.
-- Or log in to %s directly with "sf org login jwt" without "--no-dpop".
+- Log in to %s again with a JWT login that has DPoP enabled, and then resume the scratch org or sandbox creation to log in to this org.
+- Or log in to %s directly with a JWT login that has DPoP enabled.
 
 # dpopRequiredForSession
 
-This authorization doesn't use DPoP, but its app requires DPoP. Log in to the org again, for example with "sf org login web" or "sf org login jwt", to get a DPoP session.
+This authorization doesn't use DPoP, but its app requires DPoP. Log in to the org again with DPoP enabled to get a DPoP session.
 
 # authTimeoutWithoutDpop.actions
 
-- If the browser showed "missing required dpop_jkt for code binding", the app requires DPoP. Log in again without "--no-dpop".
+- If the browser showed "missing required dpop_jkt for code binding", the app requires DPoP. Log in again with DPoP enabled.
