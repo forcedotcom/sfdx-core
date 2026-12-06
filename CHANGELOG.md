@@ -1,3 +1,12 @@
+## [9.6.3](https://github.com/forcedotcom/sfdx-core/compare/9.6.2...9.6.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** bump js-yaml from 3.14.1 to 3.15.2 ([4b8b82b](https://github.com/forcedotcom/sfdx-core/commit/4b8b82b40437e6218857cf766d924102161b74e1))
+
+
+
 ## [9.6.2](https://github.com/forcedotcom/sfdx-core/compare/9.6.1...9.6.2) (2026-12-06)
 
 
