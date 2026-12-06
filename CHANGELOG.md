@@ -1,3 +1,12 @@
+## [9.6.1](https://github.com/forcedotcom/sfdx-core/compare/9.6.0...9.6.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 ([cf85807](https://github.com/forcedotcom/sfdx-core/commit/cf85807d1ae168b94177f5a7155ceda0bf5db3b3))
+
+
+
 # [9.6.0](https://github.com/forcedotcom/sfdx-core/compare/9.5.0...9.6.0) (2026-11-20)
 
 
