@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796547005320,
+  "lastUpdate": 1796557818583,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - ubuntu-latest": [
@@ -49956,6 +49956,72 @@ window.BENCHMARK_DATA = {
             "range": "±15.91%",
             "unit": "ops/sec",
             "extra": "52 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b63432d53e96347d31a8025aa4e9eacd6c8a3701",
+          "message": "fix(deps): bump jws from 3.2.2 to 3.2.3 in /examples\n\nBumps [jws](https://github.com/brianloveswords/node-jws) from 3.2.2 to 3.2.3.\n- [Release notes](https://github.com/brianloveswords/node-jws/releases)\n- [Changelog](https://github.com/auth0/node-jws/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/brianloveswords/node-jws/compare/v3.2.2...v3.2.3)\n\n---\nupdated-dependencies:\n- dependency-name: jws\n  dependency-version: 3.2.3\n  dependency-type: indirect\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+          "timestamp": "2026-12-06T11:46:30Z",
+          "tree_id": "0ab7ae0bb05865309f41809ca41655f07e66da57",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/b63432d53e96347d31a8025aa4e9eacd6c8a3701"
+        },
+        "date": 1796557806221,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 531119,
+            "range": "±0.88%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 936694,
+            "range": "±12.17%",
+            "unit": "ops/sec",
+            "extra": "32 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 47496,
+            "range": "±182.31%",
+            "unit": "ops/sec",
+            "extra": "42 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 616437,
+            "range": "±11.25%",
+            "unit": "ops/sec",
+            "extra": "63 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 323324,
+            "range": "±16.14%",
+            "unit": "ops/sec",
+            "extra": "50 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 314024,
+            "range": "±13.78%",
+            "unit": "ops/sec",
+            "extra": "54 samples"
           }
         ]
       }
