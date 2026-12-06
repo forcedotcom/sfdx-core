@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796525436361,
+  "lastUpdate": 1796526037042,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - windows-latest": [
@@ -48834,6 +48834,72 @@ window.BENCHMARK_DATA = {
             "range": "±185.92%",
             "unit": "ops/sec",
             "extra": "34 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "snyk-bot@snyk.io",
+            "name": "snyk-bot",
+            "username": "snyk-bot"
+          },
+          "committer": {
+            "email": "snyk-bot@snyk.io",
+            "name": "snyk-bot",
+            "username": "snyk-bot"
+          },
+          "distinct": true,
+          "id": "b3aee4bd5b324d7f065f22681bcb642c8200e344",
+          "message": "fix: package.json & yarn.lock to reduce vulnerabilities\n\nThe following vulnerabilities are fixed with an upgrade:\n- https://snyk.io/vuln/SNYK-JS-FORMDATA-23775757",
+          "timestamp": "2026-12-06T02:56:13Z",
+          "tree_id": "5c2eeaab83ec197ba5d3ba839ed18ab2c7cd62c6",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/b3aee4bd5b324d7f065f22681bcb642c8200e344"
+        },
+        "date": 1796526022794,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 468100,
+            "range": "±0.92%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 1184700,
+            "range": "±6.88%",
+            "unit": "ops/sec",
+            "extra": "39 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 16524,
+            "range": "±211.16%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 509319,
+            "range": "±46.40%",
+            "unit": "ops/sec",
+            "extra": "53 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 393291,
+            "range": "±6.96%",
+            "unit": "ops/sec",
+            "extra": "60 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 18121,
+            "range": "±194.56%",
+            "unit": "ops/sec",
+            "extra": "29 samples"
           }
         ]
       }
