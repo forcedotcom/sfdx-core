@@ -1,3 +1,12 @@
+## [9.6.4](https://github.com/forcedotcom/sfdx-core/compare/9.6.3...9.6.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** bump ajv from 8.17.1 to 8.20.0 in /examples ([5bcaf72](https://github.com/forcedotcom/sfdx-core/commit/5bcaf72352363928bf43ad04040bd87424267d6b))
+
+
+
 ## [9.6.3](https://github.com/forcedotcom/sfdx-core/compare/9.6.2...9.6.3) (2026-12-06)
 
 
