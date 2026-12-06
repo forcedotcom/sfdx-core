@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796536192637,
+  "lastUpdate": 1796547005320,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - ubuntu-latest": [
@@ -49890,6 +49890,72 @@ window.BENCHMARK_DATA = {
             "range": "±176.50%",
             "unit": "ops/sec",
             "extra": "47 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5bcaf72352363928bf43ad04040bd87424267d6b",
+          "message": "fix(deps): bump ajv from 8.17.1 to 8.20.0 in /examples\n\nBumps [ajv](https://github.com/ajv-validator/ajv) from 8.17.1 to 8.20.0.\n- [Release notes](https://github.com/ajv-validator/ajv/releases)\n- [Commits](https://github.com/ajv-validator/ajv/compare/v8.17.1...v8.20.0)\n\n---\nupdated-dependencies:\n- dependency-name: ajv\n  dependency-version: 8.20.0\n  dependency-type: indirect\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+          "timestamp": "2026-12-06T08:46:17Z",
+          "tree_id": "97596a471993a1a133d72b2f087804b8e7a799fa",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/5bcaf72352363928bf43ad04040bd87424267d6b"
+        },
+        "date": 1796546993576,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 527017,
+            "range": "±0.76%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 1033559,
+            "range": "±9.17%",
+            "unit": "ops/sec",
+            "extra": "57 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 44621,
+            "range": "±182.19%",
+            "unit": "ops/sec",
+            "extra": "39 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 371124,
+            "range": "±80.92%",
+            "unit": "ops/sec",
+            "extra": "65 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 363703,
+            "range": "±15.15%",
+            "unit": "ops/sec",
+            "extra": "49 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 303128,
+            "range": "±15.91%",
+            "unit": "ops/sec",
+            "extra": "52 samples"
           }
         ]
       }
