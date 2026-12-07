@@ -1,3 +1,12 @@
+## [9.6.5](https://github.com/forcedotcom/sfdx-core/compare/9.6.4...9.6.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump jws from 3.2.2 to 3.2.3 in /examples ([b63432d](https://github.com/forcedotcom/sfdx-core/commit/b63432d53e96347d31a8025aa4e9eacd6c8a3701))
+
+
+
 ## [9.6.4](https://github.com/forcedotcom/sfdx-core/compare/9.6.3...9.6.4) (2026-12-06)
 
 
