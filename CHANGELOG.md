@@ -1,3 +1,12 @@
+## [9.6.6](https://github.com/forcedotcom/sfdx-core/compare/9.6.5...9.6.6) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump brace-expansion from 1.1.11 to 1.1.22 ([ce074bb](https://github.com/forcedotcom/sfdx-core/commit/ce074bbd118b4b02295179562f2069f9be143e43))
+
+
+
 ## [9.6.5](https://github.com/forcedotcom/sfdx-core/compare/9.6.4...9.6.5) (2026-12-07)
 
 
