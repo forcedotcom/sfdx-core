@@ -499,7 +499,7 @@ export class EnvVars extends Env {
   }
 
   private get<T>(envName: string): T {
-    return this.asMap().get(envName) as T;
+    return this.getString(envName) as T;
   }
 }
 
