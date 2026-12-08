@@ -51,6 +51,9 @@ export type ScratchOrgInfoPayload = {
   namespace?: string;
   connectedAppCallbackUrl: string;
   durationDays: number;
+  configurationBundle?: string;
+  edition?: string;
+  hasSampleData?: boolean;
 } & PartialScratchOrgInfo;
 
 const SNAPSHOT_UNSUPPORTED_OPTIONS = [
@@ -61,6 +64,42 @@ const SNAPSHOT_UNSUPPORTED_OPTIONS = [
   'settingsPath',
   'releaseVersion',
 ];
+
+// Configuration bundles (compared case-insensitively, like the backend does) and the rules that go with them.
+// The backend remains the source of truth; these checks only give faster, clearer errors.
+const CONFIGURATION_BUNDLES = ['SSOT'];
+const CONFIGURATION_BUNDLE_EDITIONS = ['developer', 'enterprise'];
+const CONFIGURATION_BUNDLE_CONFLICTING_OPTIONS = ['snapshot', 'sourceOrg', 'template'];
+
+const validateConfigurationBundle = (scratchOrgInfoPayload: ScratchOrgInfoPayload): void => {
+  const { configurationBundle, edition, hasSampleData } = scratchOrgInfoPayload;
+
+  if (typeof configurationBundle !== 'string' || !CONFIGURATION_BUNDLES.includes(configurationBundle.toUpperCase())) {
+    throw messages.createError('unsupportedConfigurationBundle', [
+      String(configurationBundle),
+      CONFIGURATION_BUNDLES.join(', '),
+    ]);
+  }
+
+  if (!edition) {
+    throw messages.createError('configurationBundleRequiresEdition', [configurationBundle]);
+  }
+
+  if (!CONFIGURATION_BUNDLE_EDITIONS.includes(edition.toLowerCase())) {
+    throw messages.createError('unsupportedConfigurationBundleEdition', [configurationBundle, edition]);
+  }
+
+  const conflictingOptions = CONFIGURATION_BUNDLE_CONFLICTING_OPTIONS.filter(
+    (option) => option in scratchOrgInfoPayload
+  );
+  // hasSampleData defaults to false, so only an explicit true is a conflict
+  if (hasSampleData === true) {
+    conflictingOptions.push('hasSampleData');
+  }
+  if (conflictingOptions.length > 0) {
+    throw messages.createError('configurationBundleConflict', [configurationBundle, conflictingOptions.join(', ')]);
+  }
+};
 
 // A validator function to ensure any options parameters entered by the user adhere
 // to a allowlist of valid option settings. Because org:create allows options to be
@@ -82,6 +121,10 @@ const optionsValidator = (key: string, scratchOrgInfoPayload: ScratchOrgInfoPayl
         'orgSnapshot'
       );
     }
+  }
+
+  if (key.toLowerCase() === 'configurationbundle') {
+    validateConfigurationBundle(scratchOrgInfoPayload);
   }
 };
 

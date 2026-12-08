@@ -60,6 +60,16 @@ export const ScratchOrgDefSchema = z
         ],
       })
       .describe('The Salesforce edition of the scratch org.'),
+    configurationBundle: z
+      .string()
+      .optional()
+      .refine((val) => val === undefined || ['SSOT'].includes(val.toUpperCase()), {
+        message: 'Invalid configuration bundle. Valid options are: SSOT.',
+      })
+      .meta({ enum: ['SSOT'] })
+      .describe(
+        'The configuration bundle to apply to the scratch org. Requires a Developer or Enterprise edition. Cannot be combined with snapshot, sourceOrg, template, or hasSampleData set to true.'
+      ),
     country: z
       .string()
       .max(2)

@@ -1052,6 +1052,102 @@ describe('scratchOrgInfoGenerator', () => {
           warnings: [],
         });
       });
+      describe('configurationBundle', () => {
+        const create = (orgConfig: Record<string, unknown>) => getScratchOrgInfoPayload({ durationDays: 1, orgConfig });
+        const expectFailure = async (
+          orgConfig: Record<string, unknown>,
+          expectedName: string,
+          expectedText?: string
+        ) => {
+          try {
+            await create(orgConfig);
+            expect.fail('expected getScratchOrgInfoPayload to throw');
+          } catch (err) {
+            expect((err as Error).name).to.equal(expectedName);
+            if (expectedText) {
+              expect((err as Error).message).to.include(expectedText);
+            }
+          }
+        };
+
+        it('accepts SSOT with developer edition', async () => {
+          const { scratchOrgInfoPayload } = await create({ edition: 'developer', configurationBundle: 'SSOT' });
+          expect(scratchOrgInfoPayload).to.include({ edition: 'developer', configurationBundle: 'SSOT' });
+        });
+        it('accepts SSOT with enterprise edition', async () => {
+          const { scratchOrgInfoPayload } = await create({ edition: 'enterprise', configurationBundle: 'SSOT' });
+          expect(scratchOrgInfoPayload).to.include({ edition: 'enterprise', configurationBundle: 'SSOT' });
+        });
+        it('is case-insensitive for the bundle and the edition', async () => {
+          const { scratchOrgInfoPayload } = await create({ edition: 'Enterprise', configurationBundle: 'ssot' });
+          // the value is passed through unchanged; the backend normalizes it
+          expect(scratchOrgInfoPayload).to.include({ edition: 'Enterprise', configurationBundle: 'ssot' });
+        });
+        it('accepts hasSampleData false', async () => {
+          const { scratchOrgInfoPayload } = await create({
+            edition: 'developer',
+            configurationBundle: 'SSOT',
+            hasSampleData: false,
+          });
+          expect(scratchOrgInfoPayload.configurationBundle).to.equal('SSOT');
+        });
+        it('does not affect requests without a bundle', async () => {
+          const { scratchOrgInfoPayload } = await create({ edition: 'professional' });
+          expect(scratchOrgInfoPayload).to.not.have.property('configurationBundle');
+        });
+        it('rejects an unknown bundle', async () => {
+          await expectFailure(
+            { edition: 'developer', configurationBundle: 'NOPE' },
+            'UnsupportedConfigurationBundleError',
+            'SSOT'
+          );
+        });
+        it('rejects a non-string bundle', async () => {
+          await expectFailure({ edition: 'developer', configurationBundle: 1 }, 'UnsupportedConfigurationBundleError');
+        });
+        it('rejects a bundle without an edition', async () => {
+          await expectFailure({ configurationBundle: 'SSOT' }, 'ConfigurationBundleRequiresEditionError');
+        });
+        ['professional', 'group', 'partner developer'].forEach((edition) => {
+          it(`rejects the ${edition} edition`, async () => {
+            await expectFailure(
+              { edition, configurationBundle: 'SSOT' },
+              'UnsupportedConfigurationBundleEditionError',
+              edition
+            );
+          });
+        });
+        it('rejects a snapshot', async () => {
+          // the bundle rule runs first or the snapshot rule runs first, depending on key order; either is an error
+          try {
+            await create({ edition: 'developer', configurationBundle: 'SSOT', snapshot: 'mySnap' });
+            expect.fail('expected getScratchOrgInfoPayload to throw');
+          } catch (err) {
+            expect(['ConfigurationBundleConflictError', 'orgSnapshot']).to.include((err as Error).name);
+          }
+        });
+        it('rejects sourceOrg', async () => {
+          await expectFailure(
+            { edition: 'developer', configurationBundle: 'SSOT', sourceOrg: '00D000000000000' },
+            'ConfigurationBundleConflictError',
+            'sourceOrg'
+          );
+        });
+        it('rejects template', async () => {
+          await expectFailure(
+            { edition: 'developer', configurationBundle: 'SSOT', template: 'x' },
+            'ConfigurationBundleConflictError',
+            'template'
+          );
+        });
+        it('rejects hasSampleData true', async () => {
+          await expectFailure(
+            { edition: 'developer', configurationBundle: 'SSOT', hasSampleData: true },
+            'ConfigurationBundleConflictError',
+            'hasSampleData'
+          );
+        });
+      });
       it('fails to read definitionfile', async () => {
         sandbox.restore();
         stubMethod(sandbox, fs.promises, 'readFile').withArgs('./my-file.json', 'utf8').rejects();

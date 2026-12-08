@@ -25,3 +25,19 @@ The ancestorVersion in sfdx-project.json is not the version expected for the anc
 # unsupportedSnapshotOrgCreateOptions
 
 Org snapshots don’t support one or more options you specified: %s
+
+# unsupportedConfigurationBundle
+
+The configuration bundle "%s" isn't supported. Supported values: %s.
+
+# configurationBundleRequiresEdition
+
+The %s configuration bundle requires an edition. Specify a Developer or Enterprise edition.
+
+# unsupportedConfigurationBundleEdition
+
+The %s configuration bundle isn't supported for the %s edition. Use a Developer or Enterprise edition.
+
+# configurationBundleConflict
+
+The %s configuration bundle can't be combined with: %s. Remove the conflicting options.
