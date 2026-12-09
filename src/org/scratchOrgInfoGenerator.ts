@@ -20,7 +20,7 @@ import { SfProjectJson, isPackagingDirectory } from '../sfProject';
 import { WebOAuthServer } from '../webOAuthServer';
 import { Messages } from '../messages';
 import { SfError } from '../sfError';
-import { ScratchOrgDef, ScratchOrgDefSchema } from '../schema/project-scratch-def/scratchOrgDef';
+import { CONFIGURATION_BUNDLES, ScratchOrgDef, ScratchOrgDefSchema } from '../schema/project-scratch-def/scratchOrgDef';
 import { Lifecycle } from '../lifecycleEvents';
 import { Org } from './org';
 import { ScratchOrgInfo } from './scratchOrgTypes';
@@ -65,20 +65,34 @@ const SNAPSHOT_UNSUPPORTED_OPTIONS = [
   'releaseVersion',
 ];
 
-// Configuration bundles (compared case-insensitively, like the backend does) and the rules that go with them.
+// Rules for configuration bundles (the bundle list itself lives in the schema file).
 // The backend remains the source of truth; these checks only give faster, clearer errors.
-const CONFIGURATION_BUNDLES = ['SSOT'];
 const CONFIGURATION_BUNDLE_EDITIONS = ['developer', 'enterprise'];
-const CONFIGURATION_BUNDLE_CONFLICTING_OPTIONS = ['snapshot', 'sourceOrg', 'template'];
+const CONFIGURATION_BUNDLE_UNSUPPORTED_OPTIONS = ['snapshot', 'sourceOrg', 'template'];
 
 const validateConfigurationBundle = (scratchOrgInfoPayload: ScratchOrgInfoPayload): void => {
   const { configurationBundle, edition, hasSampleData } = scratchOrgInfoPayload;
 
-  if (typeof configurationBundle !== 'string' || !CONFIGURATION_BUNDLES.includes(configurationBundle.toUpperCase())) {
+  if (
+    typeof configurationBundle !== 'string' ||
+    !(CONFIGURATION_BUNDLES as readonly string[]).includes(configurationBundle.toUpperCase())
+  ) {
     throw messages.createError('unsupportedConfigurationBundle', [
       String(configurationBundle),
       CONFIGURATION_BUNDLES.join(', '),
     ]);
+  }
+
+  // Conflicts come before the edition check: a snapshot request has no edition, and "requires edition" would
+  // point the user in the wrong direction.
+  const payload = scratchOrgInfoPayload as unknown as Record<string, unknown>;
+  const conflictingOptions = CONFIGURATION_BUNDLE_UNSUPPORTED_OPTIONS.filter((option) => payload[option]);
+  // hasSampleData defaults to false, so only an explicit true is a conflict
+  if (hasSampleData === true) {
+    conflictingOptions.push('hasSampleData');
+  }
+  if (conflictingOptions.length > 0) {
+    throw messages.createError('configurationBundleConflict', [configurationBundle, conflictingOptions.join(', ')]);
   }
 
   if (!edition) {
@@ -87,17 +101,6 @@ const validateConfigurationBundle = (scratchOrgInfoPayload: ScratchOrgInfoPayloa
 
   if (!CONFIGURATION_BUNDLE_EDITIONS.includes(edition.toLowerCase())) {
     throw messages.createError('unsupportedConfigurationBundleEdition', [configurationBundle, edition]);
-  }
-
-  const conflictingOptions = CONFIGURATION_BUNDLE_CONFLICTING_OPTIONS.filter(
-    (option) => option in scratchOrgInfoPayload
-  );
-  // hasSampleData defaults to false, so only an explicit true is a conflict
-  if (hasSampleData === true) {
-    conflictingOptions.push('hasSampleData');
-  }
-  if (conflictingOptions.length > 0) {
-    throw messages.createError('configurationBundleConflict', [configurationBundle, conflictingOptions.join(', ')]);
   }
 };
 
@@ -111,6 +114,12 @@ const optionsValidator = (key: string, scratchOrgInfoPayload: ScratchOrgInfoPayl
   }
 
   if (key.toLowerCase() === 'snapshot') {
+    // optionsValidator runs once per key. Check the bundle first here, so a bundle plus a snapshot gives the same
+    // error whichever key comes first in the payload.
+    if ('configurationBundle' in scratchOrgInfoPayload) {
+      validateConfigurationBundle(scratchOrgInfoPayload);
+    }
+
     const foundInvalidFields = SNAPSHOT_UNSUPPORTED_OPTIONS.filter(
       (invalidField) => invalidField in scratchOrgInfoPayload
     );
@@ -345,6 +354,11 @@ export const getScratchOrgInfoPayload = async (options: {
   Object.keys(scratchOrgInfoPayload).forEach((key) => {
     optionsValidator(key, scratchOrgInfoPayload);
   });
+
+  // The value is validated case-insensitively. Send the canonical upper-case form to the Dev Hub.
+  if (typeof scratchOrgInfoPayload.configurationBundle === 'string') {
+    scratchOrgInfoPayload.configurationBundle = scratchOrgInfoPayload.configurationBundle.toUpperCase();
+  }
 
   if (options.connectedAppConsumerKey) {
     scratchOrgInfoPayload.connectedAppConsumerKey = options.connectedAppConsumerKey;

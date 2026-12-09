@@ -1078,10 +1078,9 @@ describe('scratchOrgInfoGenerator', () => {
           const { scratchOrgInfoPayload } = await create({ edition: 'enterprise', configurationBundle: 'SSOT' });
           expect(scratchOrgInfoPayload).to.include({ edition: 'enterprise', configurationBundle: 'SSOT' });
         });
-        it('is case-insensitive for the bundle and the edition', async () => {
+        it('is case-insensitive for the bundle and the edition, and sends the bundle in upper case', async () => {
           const { scratchOrgInfoPayload } = await create({ edition: 'Enterprise', configurationBundle: 'ssot' });
-          // the value is passed through unchanged; the backend normalizes it
-          expect(scratchOrgInfoPayload).to.include({ edition: 'Enterprise', configurationBundle: 'ssot' });
+          expect(scratchOrgInfoPayload).to.include({ edition: 'Enterprise', configurationBundle: 'SSOT' });
         });
         it('accepts hasSampleData false', async () => {
           const { scratchOrgInfoPayload } = await create({
@@ -1117,14 +1116,37 @@ describe('scratchOrgInfoGenerator', () => {
             );
           });
         });
-        it('rejects a snapshot', async () => {
-          // the bundle rule runs first or the snapshot rule runs first, depending on key order; either is an error
-          try {
-            await create({ edition: 'developer', configurationBundle: 'SSOT', snapshot: 'mySnap' });
-            expect.fail('expected getScratchOrgInfoPayload to throw');
-          } catch (err) {
-            expect(['ConfigurationBundleConflictError', 'orgSnapshot']).to.include((err as Error).name);
-          }
+        it('rejects a snapshot with the same error whichever key comes first', async () => {
+          await expectFailure(
+            { edition: 'developer', configurationBundle: 'SSOT', snapshot: 'mySnap' },
+            'ConfigurationBundleConflictError',
+            'snapshot'
+          );
+          await expectFailure(
+            { snapshot: 'mySnap', edition: 'developer', configurationBundle: 'SSOT' },
+            'ConfigurationBundleConflictError',
+            'snapshot'
+          );
+        });
+        it('reports the snapshot conflict, not a missing edition, when the snapshot has no edition', async () => {
+          await expectFailure(
+            { configurationBundle: 'SSOT', snapshot: 'mySnap' },
+            'ConfigurationBundleConflictError',
+            'snapshot'
+          );
+          await expectFailure(
+            { snapshot: 'mySnap', configurationBundle: 'SSOT' },
+            'ConfigurationBundleConflictError',
+            'snapshot'
+          );
+        });
+        it('does not treat an undefined sourceOrg as a conflict', async () => {
+          const { scratchOrgInfoPayload } = await create({
+            edition: 'developer',
+            configurationBundle: 'SSOT',
+            sourceOrg: undefined,
+          });
+          expect(scratchOrgInfoPayload.configurationBundle).to.equal('SSOT');
         });
         it('rejects sourceOrg', async () => {
           await expectFailure(

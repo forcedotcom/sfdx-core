@@ -18,6 +18,12 @@ import { FeaturesSchema } from './features';
 import { SettingsSchema } from './settings';
 
 /**
+ * Supported configuration bundles. Add new bundles here: the zod schema, the JSON schema enum and the runtime
+ * validation all read this list. Values are compared case-insensitively and sent to the Dev Hub in upper case.
+ */
+export const CONFIGURATION_BUNDLES = ['SSOT'] as const;
+
+/**
  * Scratch Org Definition Configuration
  * The scratch org definition file contains the configuration values that determine the shape of the scratch org.
  */
@@ -63,10 +69,10 @@ export const ScratchOrgDefSchema = z
     configurationBundle: z
       .string()
       .optional()
-      .refine((val) => val === undefined || ['SSOT'].includes(val.toUpperCase()), {
-        message: 'Invalid configuration bundle. Valid options are: SSOT.',
+      .refine((val) => val === undefined || (CONFIGURATION_BUNDLES as readonly string[]).includes(val.toUpperCase()), {
+        message: `Invalid configuration bundle. Valid options are: ${CONFIGURATION_BUNDLES.join(', ')}.`,
       })
-      .meta({ enum: ['SSOT'] })
+      .meta({ enum: [...CONFIGURATION_BUNDLES] })
       .describe(
         'The configuration bundle to apply to the scratch org. Requires a Developer or Enterprise edition. Cannot be combined with snapshot, sourceOrg, template, or hasSampleData set to true.'
       ),
