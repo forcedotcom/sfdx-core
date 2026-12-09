@@ -70,7 +70,8 @@ export const ScratchOrgDefSchema = z
       .string()
       .optional()
       .refine((val) => val === undefined || (CONFIGURATION_BUNDLES as readonly string[]).includes(val.toUpperCase()), {
-        message: `Invalid configuration bundle. Valid options are: ${CONFIGURATION_BUNDLES.join(', ')}.`,
+        // same wording as the unsupportedConfigurationBundle message, so a warning and an error for one bad value agree
+        message: `The configuration bundle isn't supported. Supported values: ${CONFIGURATION_BUNDLES.join(', ')}.`,
       })
       .meta({ enum: [...CONFIGURATION_BUNDLES] })
       .describe(

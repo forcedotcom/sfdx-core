@@ -99,8 +99,9 @@ const validateConfigurationBundle = (scratchOrgInfoPayload: ScratchOrgInfoPayloa
     throw messages.createError('configurationBundleRequiresEdition', [configurationBundle]);
   }
 
-  if (!CONFIGURATION_BUNDLE_EDITIONS.includes(edition.toLowerCase())) {
-    throw messages.createError('unsupportedConfigurationBundleEdition', [configurationBundle, edition]);
+  // After a schema warning the raw input passes through, so edition may not be a string
+  if (typeof edition !== 'string' || !CONFIGURATION_BUNDLE_EDITIONS.includes(edition.toLowerCase())) {
+    throw messages.createError('unsupportedConfigurationBundleEdition', [configurationBundle, String(edition)]);
   }
 };
 

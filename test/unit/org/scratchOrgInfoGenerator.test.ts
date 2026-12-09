@@ -1116,6 +1116,13 @@ describe('scratchOrgInfoGenerator', () => {
             );
           });
         });
+        it('rejects a non-string edition without a TypeError', async () => {
+          await expectFailure(
+            { edition: 1, configurationBundle: 'SSOT' },
+            'UnsupportedConfigurationBundleEditionError',
+            '1'
+          );
+        });
         it('rejects a snapshot with the same error whichever key comes first', async () => {
           await expectFailure(
             { edition: 'developer', configurationBundle: 'SSOT', snapshot: 'mySnap' },
