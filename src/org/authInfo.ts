@@ -53,6 +53,9 @@ import { determineOrg } from './determineOrg';
 import { Org, SandboxFields } from './org';
 import { OrgConfigProperties } from './orgConfigProperties';
 
+// Only used when neither the configured nor the org's latest API version can be determined.
+const FALLBACK_API_VERSION = 'v51.0';
+
 Messages.importMessagesDirectory(__dirname);
 const messages = Messages.loadMessages('@salesforce/core', 'core');
 
@@ -1521,11 +1524,53 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     };
   }
 
+  /**
+   * Determine the REST API version (e.g. `v62.0`) to use for the direct requests made in this file.
+   * These requests don't go through a Connection, so the version is resolved here:
+   * 1. the configured `org-api-version` (config or env var), if valid
+   * 2. the latest version the org supports (from the unversioned `/services/data` endpoint)
+   * 3. `FALLBACK_API_VERSION` if neither is available
+   */
+  private async resolveApiVersion(instanceUrl: string): Promise<string> {
+    try {
+      const configured = asString((await ConfigAggregator.create()).getInfo(OrgConfigProperties.ORG_API_VERSION).value);
+      if (configured && validateApiVersion(configured)) {
+        return `v${configured}`;
+      }
+    } catch (err) {
+      this.logger.debug(`Unable to read ${OrgConfigProperties.ORG_API_VERSION}: ${(err as Error).message}`);
+    }
+    try {
+      const baseUrl = new SfdcUrl(ensure(instanceUrl));
+      const res = await new Transport().httpRequest({
+        url: `${baseUrl.toString()}services/data`,
+        method: 'GET',
+        headers: SFDX_HTTP_HEADERS,
+      });
+      if (res.statusCode < 400) {
+        const versions = parseJson(res.body) as Array<{ version: string }>;
+        const latest = isArray(versions)
+          ? versions
+              .map((v) => v.version)
+              .filter((v) => validateApiVersion(v))
+              .sort((a, b) => parseFloat(a) - parseFloat(b))
+              .pop()
+          : undefined;
+        if (latest) {
+          return `v${latest}`;
+        }
+      }
+    } catch (err) {
+      this.logger.debug(`Unable to determine latest API version for ${instanceUrl}: ${(err as Error).message}`);
+    }
+    return FALLBACK_API_VERSION;
+  }
+
   private async retrieveUserInfo(instanceUrl: string, accessToken: string): Promise<Optional<UserInfo>> {
     // Make a REST call for the username directly.  Normally this is done via a connection
     // but we don't want to create circular dependencies or lots of snowflakes
     // within this file to support it.
-    const apiVersion = 'v51.0'; // hardcoding to v51.0 just for this call is okay.
+    const apiVersion = await this.resolveApiVersion(instanceUrl);
     const instance = ensure(instanceUrl);
     const baseUrl = new SfdcUrl(instance);
     const userInfoUrl = `${baseUrl.toString()}services/oauth2/userinfo`;
@@ -1584,7 +1629,7 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     // Make a REST call for the ScratchOrgInfo obj directly.  Normally this is done via a connection
     // but we don't want to create circular dependencies or lots of snowflakes
     // within this file to support it.
-    const apiVersion = 'v51.0'; // hardcoding to v51.0 just for this call is okay.
+    const apiVersion = await this.resolveApiVersion(instanceUrl);
     const instance = ensure(instanceUrl);
     const baseUrl = new SfdcUrl(instance);
     const scratchOrgInfoUrl = `${baseUrl.toString()}services/data/${apiVersion}/query?q=SELECT%20Id%20FROM%20ScratchOrgInfo%20limit%201`;

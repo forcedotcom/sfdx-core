@@ -121,11 +121,16 @@ describe('AuthInfo', () => {
       statusCode: userResponse.statusCode,
       body: JSON.stringify(userResponse.body),
     };
-    return stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest')
-      .onFirstCall()
-      .resolves(userInfoResponseBody)
-      .onSecondCall()
-      .resolves(userResponseBody);
+    // Stub on the request URL rather than call order: AuthInfo may also request the org's supported API versions.
+    return stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake((req: { url: string }) => {
+      if (req.url.includes('/oauth2/userinfo')) return Promise.resolve(userInfoResponseBody);
+      if (req.url.endsWith('/services/data')) {
+        return Promise.resolve({ statusCode: 200, body: JSON.stringify([{ version: '51.0' }]) });
+      }
+      // the ScratchOrgInfo query (determineIfDevHub) previously went unstubbed, which resolved to "not a dev hub"
+      if (req.url.includes('/query?q=')) return Promise.resolve({ statusCode: 400, body: '[]' });
+      return Promise.resolve(userResponseBody);
+    });
   };
 
   beforeEach(async () => {
@@ -3082,8 +3087,83 @@ describe('AuthInfo', () => {
       const authInfo = await AuthInfo.create({ username: testOrg.username });
       // @ts-expect-error because private method
       expect(await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken)).to.be.true;
-      const requestedUrl = httpRequestStub.firstCall.args[0].url as string;
+      const requestedUrl = httpRequestStub
+        .getCalls()
+        .map((c) => c.args[0].url as string)
+        .find((u) => u.includes('/query?q='))!;
       expect(requestedUrl.startsWith(`${testOrg.instanceUrl}/services/data/`)).to.be.true;
+    });
+
+    describe('API version', () => {
+      const queryUrl = (stub: sinon.SinonStub): string =>
+        stub
+          .getCalls()
+          .map((c) => c.args[0].url as string)
+          .find((u) => u.includes('/query?q='))!;
+
+      afterEach(() => {
+        delete process.env.SF_ORG_API_VERSION;
+      });
+
+      it('uses the configured org-api-version', async () => {
+        process.env.SF_ORG_API_VERSION = '60.0';
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').resolves({
+          statusCode: 200,
+          body: JSON.stringify([]),
+        });
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken);
+        expect(queryUrl(httpRequestStub)).to.include('/services/data/v60.0/query');
+      });
+
+      it('uses the latest version supported by the org when none is configured', async () => {
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) =>
+            Promise.resolve({
+              statusCode: 200,
+              body: req.url.endsWith('/services/data')
+                ? JSON.stringify([{ version: '59.0' }, { version: '64.0' }, { version: '9.0' }])
+                : JSON.stringify([]),
+            })
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken);
+        expect(queryUrl(httpRequestStub)).to.include('/services/data/v64.0/query');
+      });
+
+      it('falls back to v51.0 when the latest version cannot be determined', async () => {
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) =>
+            req.url.endsWith('/services/data')
+              ? Promise.reject(new Error('boom'))
+              : Promise.resolve({ statusCode: 200, body: JSON.stringify([]) })
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken);
+        expect(queryUrl(httpRequestStub)).to.include('/services/data/v51.0/query');
+      });
+
+      it('uses the configured version for the User sobject request in retrieveUserInfo', async () => {
+        process.env.SF_ORG_API_VERSION = '60.0';
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) =>
+            Promise.resolve({
+              statusCode: 200,
+              body: req.url.includes('/oauth2/userinfo')
+                ? JSON.stringify({ user_id: '005xx', organization_id: '00Dxx' })
+                : JSON.stringify({ Username: 'a@b.c' }),
+            })
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        await authInfo.retrieveUserInfo(testOrg.instanceUrl, testOrg.accessToken);
+        const urls = httpRequestStub.getCalls().map((c) => c.args[0].url as string);
+        expect(urls.some((u) => u.includes('/services/data/v60.0/sobjects/User/005xx'))).to.be.true;
+        expect(urls.some((u) => u.includes('v51.0'))).to.be.false;
+      });
     });
 
     it('should return false if request returns 400', async () => {
