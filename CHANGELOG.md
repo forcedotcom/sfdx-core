@@ -1,3 +1,31 @@
+# [9.7.0](https://github.com/forcedotcom/sfdx-core/compare/9.6.6...9.7.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* bind caller-built DPoP requests and fail fast on streaming ([e6c53c0](https://github.com/forcedotcom/sfdx-core/commit/e6c53c0b9f9322daec6e658e48999e52bcb43b2b))
+* bind web logins to DPoP when clientApp is undefined ([5b57543](https://github.com/forcedotcom/sfdx-core/commit/5b57543249e4c4929b9a7e549aaee75d61e63a54))
+* correcting release versioning (W-24703115) ([3303797](https://github.com/forcedotcom/sfdx-core/commit/33037974238eee85e781810ab145f3989114c601))
+* keep a DPoP key that another authorization still uses ([f2b04dc](https://github.com/forcedotcom/sfdx-core/commit/f2b04dc95c520837a8606ae17c39fbef0d47de34))
+* keep a JWT authorization's mode when re-minting ([d48b81c](https://github.com/forcedotcom/sfdx-core/commit/d48b81ca81d26ae4649d17272d09085c80b6921d))
+* retry a DPoP nonce challenge sent as a SOAP fault ([e445fcf](https://github.com/forcedotcom/sfdx-core/commit/e445fcfb705342ebb5f3cfe0fee042df28df0c28))
+* send the stored DPoP nonce on a refresh-token refresh ([2fcbcb2](https://github.com/forcedotcom/sfdx-core/commit/2fcbcb2446096740acc4f023064097e1c259327d))
+* store macOS DPoP keys with /usr/bin/security, not swift ([51696da](https://github.com/forcedotcom/sfdx-core/commit/51696da68643af5a60fb98714d120ba2100b7aa6))
+* store the DPoP token type unencrypted ([b24c7bf](https://github.com/forcedotcom/sfdx-core/commit/b24c7bf1ca2ad1b3ccc9057826041a11212bbe79))
+
+
+### Features
+
+* add a dpop option to AuthInfo for JWT logins ([5560e63](https://github.com/forcedotcom/sfdx-core/commit/5560e63f8490e5b2e00976faca216d9719a3bc2e))
+* add DPoP (RFC 9449) support to auth and connections ([6f67691](https://github.com/forcedotcom/sfdx-core/commit/6f67691b12dfb63d322bfc5310389b492736e2e7))
+* explain when an app requires DPoP ([a08b779](https://github.com/forcedotcom/sfdx-core/commit/a08b779aebdc6b8a8d0a42b58ff82db25e8e0e0c))
+* log child orgs in with their parent org's DPoP mode ([9ac8ee3](https://github.com/forcedotcom/sfdx-core/commit/9ac8ee384ecb93eaeb8f3374a7c734c717002de8))
+* messages reworded to remove command-specific mentions ([566ad4e](https://github.com/forcedotcom/sfdx-core/commit/566ad4e6780f7b39e44b0b7d96670cdc38ae7188))
+* replace SF_DISABLE_DPOP with a WebOAuthServer dpop option ([cef3e80](https://github.com/forcedotcom/sfdx-core/commit/cef3e80d4d1316f2b78faa92494e6e24fb0d2434))
+* send requests outside the connection with fresh DPoP proofs ([5414b56](https://github.com/forcedotcom/sfdx-core/commit/5414b5663448f9bf840623faad9d71f44a1dffe2))
+
+
+
 ## [9.6.6](https://github.com/forcedotcom/sfdx-core/compare/9.6.5...9.6.6) (2026-12-07)
 
 
