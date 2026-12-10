@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796916788132,
+  "lastUpdate": 1796918444125,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - windows-latest": [
@@ -49230,6 +49230,72 @@ window.BENCHMARK_DATA = {
             "range": "±175.79%",
             "unit": "ops/sec",
             "extra": "57 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jfeingold@salesforce.com",
+            "name": "Jamie Feingold",
+            "username": "jfeingold35"
+          },
+          "committer": {
+            "email": "jfeingold@salesforce.com",
+            "name": "Jamie Feingold",
+            "username": "jfeingold35"
+          },
+          "distinct": true,
+          "id": "33037974238eee85e781810ab145f3989114c601",
+          "message": "fix: correcting release versioning (W-24703115)",
+          "timestamp": "2026-12-10T09:55:46-06:00",
+          "tree_id": "1463fef05c49c607f474be08b03120941fcb995e",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/33037974238eee85e781810ab145f3989114c601"
+        },
+        "date": 1796918429290,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 449304,
+            "range": "±0.90%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 1181032,
+            "range": "±11.67%",
+            "unit": "ops/sec",
+            "extra": "34 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 10503,
+            "range": "±220.24%",
+            "unit": "ops/sec",
+            "extra": "11 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 744059,
+            "range": "±6.99%",
+            "unit": "ops/sec",
+            "extra": "72 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 403399,
+            "range": "±9.07%",
+            "unit": "ops/sec",
+            "extra": "67 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 5092,
+            "range": "±220.22%",
+            "unit": "ops/sec",
+            "extra": "11 samples"
           }
         ]
       }
