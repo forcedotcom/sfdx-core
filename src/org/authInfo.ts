@@ -54,7 +54,7 @@ import { Org, SandboxFields } from './org';
 import { OrgConfigProperties } from './orgConfigProperties';
 
 // Only used when neither the configured nor the org's latest API version can be determined.
-const FALLBACK_API_VERSION = 'v51.0';
+const FALLBACK_API_VERSION = 'v60.0';
 
 Messages.importMessagesDirectory(__dirname);
 const messages = Messages.loadMessages('@salesforce/core', 'core');

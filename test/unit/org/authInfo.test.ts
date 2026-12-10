@@ -3133,7 +3133,7 @@ describe('AuthInfo', () => {
         expect(queryUrl(httpRequestStub)).to.include('/services/data/v64.0/query');
       });
 
-      it('falls back to v51.0 when the latest version cannot be determined', async () => {
+      it('falls back to v60.0 when the latest version cannot be determined', async () => {
         const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
           (req: { url: string }) =>
             req.url.endsWith('/services/data')
@@ -3143,7 +3143,7 @@ describe('AuthInfo', () => {
         const authInfo = await AuthInfo.create({ username: testOrg.username });
         // @ts-expect-error because private method
         await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken);
-        expect(queryUrl(httpRequestStub)).to.include('/services/data/v51.0/query');
+        expect(queryUrl(httpRequestStub)).to.include('/services/data/v60.0/query');
       });
 
       it('uses the configured version for the User sobject request in retrieveUserInfo', async () => {
