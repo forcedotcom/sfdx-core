@@ -633,7 +633,7 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
             return sandboxCreationProgress;
           } catch (err) {
             const authError = err instanceof Error ? err : new Error(String(err));
-            this.logger.debug('Failed to write sandbox auth file', authError.message);
+            this.logger.debug(`Failed to write sandbox auth file: ${authError.message}`);
             const sfError = messages.createError('sandboxAuthNotComplete', [authError.message]);
             sfError.cause = authError;
             throw sfError;
@@ -1787,7 +1787,7 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
         } catch (err) {
           const error = err instanceof Error ? err : SfError.wrap(isString(err) ? err : 'unknown');
           if (error.name === 'SandboxAuthIncompleteError') {
-            this.logger.debug('Sandbox auth returned INVALID_STATUS, will retry', error.message);
+            this.logger.debug(`Sandbox auth returned INVALID_STATUS, will retry: ${error.message}`);
             waitingOnAuth = true;
           } else {
             throw error;
@@ -1802,7 +1802,7 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
             return { completed: true, payload: sandboxProcessObj };
           } catch (err) {
             const error = err as Error;
-            this.logger.debug('Exception while calling writeSandboxAuthFile', err);
+            this.logger.debug(`Exception while calling writeSandboxAuthFile: ${error?.message}`);
             if (error?.name === 'JwtAuthError' && error?.stack?.includes("user hasn't approved")) {
               waitingOnAuth = true;
             } else {
@@ -1859,7 +1859,7 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
   private async sandboxSignupComplete(
     sandboxProcessObj: SandboxProcessObject
   ): Promise<SandboxUserAuthResponse | undefined> {
-    this.logger.debug('sandboxSignupComplete called with SandboxProcessObject', sandboxProcessObj);
+    this.logger.debug(sandboxProcessObj, 'sandboxSignupComplete called with SandboxProcessObject');
     if (!sandboxProcessObj.EndDate) {
       return;
     }
@@ -1896,7 +1896,7 @@ export class Org extends AsyncOptionalCreatable<Org.Options> {
       // There are cases where the endDate is set before the sandbox has actually completed.
       // In that case, the sandboxAuth call will throw a specific exception.
       if (error?.name === 'INVALID_STATUS') {
-        this.logger.debug('Error while authenticating the user:', error.message);
+        this.logger.debug(`Error while authenticating the user: ${error.message}`);
         const sfError = messages.createError('sandboxAuthIncomplete', [error.message]);
         sfError.cause = error;
         throw sfError;
