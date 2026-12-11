@@ -1,3 +1,18 @@
+# [9.8.0](https://github.com/forcedotcom/sfdx-core/compare/9.7.0...9.8.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* address review comments on configurationBundle validation ([a6d33c4](https://github.com/forcedotcom/sfdx-core/commit/a6d33c40aaa816ce122dcfd494714051effd0a39))
+* guard non-string edition and align bundle messages ([bc65624](https://github.com/forcedotcom/sfdx-core/commit/bc65624743146df0e85411eb2af710e3331680e3))
+
+
+### Features
+
+* add configurationBundle scratch org option with validation ([7fedfb2](https://github.com/forcedotcom/sfdx-core/commit/7fedfb2a07cb1e5b6f64e8a4c2e5069311a89385))
+
+
+
 # [9.7.0](https://github.com/forcedotcom/sfdx-core/compare/9.6.6...9.7.0) (2026-12-10)
 
 
