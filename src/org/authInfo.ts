@@ -1713,13 +1713,9 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
   }
 
   /**
-   * Determine the REST API version (e.g. `v62.0`) to use for the direct requests made in this file.
-   * These requests don't go through a Connection, so the version is resolved here:
-   * 1. the configured `org-api-version` (config or env var), if valid
-   * 2. the latest version the org supports (from the unversioned `/services/data` endpoint)
-   * 3. `FALLBACK_API_VERSION` if neither is available
+   * The configured `org-api-version` (config or env var) as `v62.0`, if set and valid.
    */
-  private async resolveApiVersion(instanceUrl: string): Promise<string> {
+  private async getConfiguredApiVersion(): Promise<string | undefined> {
     try {
       const configured = asString((await ConfigAggregator.create()).getInfo(OrgConfigProperties.ORG_API_VERSION).value);
       if (configured && validateApiVersion(configured)) {
@@ -1728,6 +1724,13 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     } catch (err) {
       this.logger.debug(`Unable to read ${OrgConfigProperties.ORG_API_VERSION}: ${(err as Error).message}`);
     }
+    return undefined;
+  }
+
+  /**
+   * The latest version the org supports (from the unversioned `/services/data` endpoint) as `v62.0`, if available.
+   */
+  private async getLatestApiVersion(instanceUrl: string): Promise<string | undefined> {
     try {
       const baseUrl = new SfdcUrl(ensure(instanceUrl));
       const res = await new Transport().httpRequest({
@@ -1751,7 +1754,33 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     } catch (err) {
       this.logger.debug(`Unable to determine latest API version for ${instanceUrl}: ${(err as Error).message}`);
     }
-    return FALLBACK_API_VERSION;
+    return undefined;
+  }
+
+  /**
+   * GET a versioned REST resource (`services/data/<version>/<path>`) for the direct requests made in this file.
+   * These requests don't go through a Connection, so the version is resolved here:
+   * 1. the configured `org-api-version` (config or env var), if valid
+   * 2. the latest version the org supports
+   * 3. `FALLBACK_API_VERSION` if neither is available
+   *
+   * A configured version can be newer than the org supports (e.g. a preview version configured, then logging in to
+   * an org that is still on the previous release). If the request 404s with a configured version, it is retried once
+   * with the org's latest version.
+   */
+  private async getVersionedResource(instanceUrl: string, accessToken: string, path: string): Promise<HttpResponse> {
+    const baseUrl = new SfdcUrl(ensure(instanceUrl)).toString();
+    const configured = await this.getConfiguredApiVersion();
+    const first = configured ?? (await this.getLatestApiVersion(instanceUrl)) ?? FALLBACK_API_VERSION;
+    const response = await this.getResource(`${baseUrl}services/data/${first}/${path}`, accessToken);
+    if (configured && response.statusCode === 404) {
+      const latest = await this.getLatestApiVersion(instanceUrl);
+      if (latest && latest !== configured) {
+        this.logger.debug(`Configured API version ${configured} is not supported by ${instanceUrl}; using ${latest}.`);
+        return this.getResource(`${baseUrl}services/data/${latest}/${path}`, accessToken);
+      }
+    }
+    return response;
   }
 
   /**
@@ -1766,7 +1795,6 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     // Make a REST call for the username directly.  Normally this is done via a connection
     // but we don't want to create circular dependencies or lots of snowflakes
     // within this file to support it.
-    const apiVersion = await this.resolveApiVersion(instanceUrl);
     const instance = ensure(instanceUrl);
     const baseUrl = new SfdcUrl(instance);
     const userInfoUrl = `${baseUrl.toString()}services/oauth2/userinfo`;
@@ -1785,9 +1813,8 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
         userInfoJson = parseJsonMap(response.body);
       }
       if (userInfoJson) {
-        const url = `${baseUrl.toString()}services/data/${apiVersion}/sobjects/User/${userInfoJson.user_id}`;
-        this.logger.info(`Sending request for User SObject after successful auth code exchange to URL: ${url}`);
-        response = await this.getResource(url, accessToken);
+        this.logger.info(`Sending request for User SObject after successful auth code exchange for ${instanceUrl}`);
+        response = await this.getVersionedResource(instanceUrl, accessToken, `sobjects/User/${userInfoJson.user_id}`);
         if (response.statusCode >= 400) {
           this.throwUserGetException(response);
         } else {
@@ -1832,13 +1859,12 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     // Make a REST call for the ScratchOrgInfo obj directly.  Normally this is done via a connection
     // but we don't want to create circular dependencies or lots of snowflakes
     // within this file to support it.
-    const apiVersion = await this.resolveApiVersion(instanceUrl);
-    const instance = ensure(instanceUrl);
-    const baseUrl = new SfdcUrl(instance);
-    const scratchOrgInfoUrl = `${baseUrl.toString()}services/data/${apiVersion}/query?q=SELECT%20Id%20FROM%20ScratchOrgInfo%20limit%201`;
-
     try {
-      const res = await this.getResource(scratchOrgInfoUrl, accessToken);
+      const res = await this.getVersionedResource(
+        instanceUrl,
+        accessToken,
+        'query?q=SELECT%20Id%20FROM%20ScratchOrgInfo%20limit%201'
+      );
       if (res.statusCode >= 400) {
         return false;
       }

@@ -3174,6 +3174,81 @@ describe('AuthInfo', () => {
       });
     });
 
+    describe('configured API version newer than the org supports', () => {
+      afterEach(() => {
+        delete process.env.SF_ORG_API_VERSION;
+      });
+
+      it('retries determineIfDevHub once with the latest supported version after a 404', async () => {
+        process.env.SF_ORG_API_VERSION = '69.0';
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) => {
+            if (req.url.endsWith('/services/data')) {
+              return Promise.resolve({
+                statusCode: 200,
+                body: JSON.stringify([{ version: '67.0' }, { version: '68.0' }]),
+              });
+            }
+            return Promise.resolve(
+              req.url.includes('/v69.0/')
+                ? { statusCode: 404, body: JSON.stringify([{ errorCode: 'NOT_FOUND' }]) }
+                : { statusCode: 200, body: JSON.stringify({ records: [] }) }
+            );
+          }
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        expect(await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken)).to.be.true;
+        const urls = httpRequestStub.getCalls().map((c) => c.args[0].url as string);
+        expect(urls.filter((u) => u.includes('/query?q='))).to.have.length(2);
+        expect(urls.some((u) => u.includes('/v68.0/query'))).to.be.true;
+      });
+
+      it('retries the User request in retrieveUserInfo with the latest supported version after a 404', async () => {
+        process.env.SF_ORG_API_VERSION = '69.0';
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) => {
+            if (req.url.includes('/oauth2/userinfo')) {
+              return Promise.resolve({
+                statusCode: 200,
+                body: JSON.stringify({ user_id: '005xx', organization_id: '00Dxx' }),
+              });
+            }
+            if (req.url.endsWith('/services/data')) {
+              return Promise.resolve({ statusCode: 200, body: JSON.stringify([{ version: '68.0' }]) });
+            }
+            return Promise.resolve(
+              req.url.includes('/v69.0/')
+                ? { statusCode: 404, body: JSON.stringify([{ message: 'nope' }]) }
+                : { statusCode: 200, body: JSON.stringify({ Username: 'a@b.c' }) }
+            );
+          }
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        const info = await authInfo.retrieveUserInfo(testOrg.instanceUrl, testOrg.accessToken);
+        expect(info?.username).to.equal('a@b.c');
+        const urls = httpRequestStub.getCalls().map((c) => c.args[0].url as string);
+        expect(urls.some((u) => u.includes('/v68.0/sobjects/User/005xx'))).to.be.true;
+      });
+
+      it('does not retry when no version is configured', async () => {
+        const httpRequestStub = stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').callsFake(
+          (req: { url: string }) =>
+            Promise.resolve(
+              req.url.endsWith('/services/data')
+                ? { statusCode: 200, body: JSON.stringify([{ version: '68.0' }]) }
+                : { statusCode: 404, body: '[]' }
+            )
+        );
+        const authInfo = await AuthInfo.create({ username: testOrg.username });
+        // @ts-expect-error because private method
+        expect(await authInfo.determineIfDevHub(testOrg.instanceUrl, testOrg.accessToken)).to.be.false;
+        const urls = httpRequestStub.getCalls().map((c) => c.args[0].url as string);
+        expect(urls.filter((u) => u.includes('/query?q='))).to.have.length(1);
+      });
+    });
+
     it('should return false if request returns 400', async () => {
       stubMethod($$.SANDBOX, Transport.prototype, 'httpRequest').resolves({
         statusCode: 400,
