@@ -21,6 +21,7 @@ export type ScratchOrgInfo = {
   readonly CreatedDate?: string;
   ConnectedAppCallbackUrl?: string;
   ConnectedAppConsumerKey?: string;
+  ConfigurationBundle?: string;
   Country?: string;
   Description?: string;
   DurationDays?: number;
