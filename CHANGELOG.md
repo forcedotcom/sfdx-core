@@ -1,3 +1,12 @@
+## [9.8.1](https://github.com/forcedotcom/sfdx-core/compare/9.8.0...9.8.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* use configured or latest API version for AuthInfo direct REST calls @W-25219467@ ([#1384](https://github.com/forcedotcom/sfdx-core/issues/1384)) ([2154127](https://github.com/forcedotcom/sfdx-core/commit/2154127eaed712c2f796924932f3eebb4f76a0bc))
+
+
+
 # [9.8.0](https://github.com/forcedotcom/sfdx-core/compare/9.7.0...9.8.0) (2026-12-11)
 
 
