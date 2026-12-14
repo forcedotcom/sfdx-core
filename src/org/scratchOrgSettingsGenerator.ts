@@ -17,7 +17,7 @@
 import * as path from 'node:path';
 import { isEmpty, env, upperFirst, Duration } from '@salesforce/kit';
 import { ensureObject, JsonMap } from '@salesforce/ts-types';
-import * as js2xmlparser from 'js2xmlparser';
+import type * as js2xmlparserType from 'js2xmlparser';
 import { Logger } from '../logger/logger';
 import { SfError } from '../sfError';
 import { StructuredWriter } from '../util/structuredWriter';
@@ -30,6 +30,9 @@ import { Messages } from '../messages';
 import { ConfigAggregator } from '../config/configAggregator';
 import { ScratchOrgInfo, ObjectSetting } from './scratchOrgTypes';
 import { Org } from './org';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps js2xmlparser off the startup path
+const js2xmlparser = (): typeof js2xmlparserType => require('js2xmlparser') as typeof js2xmlparserType;
 
 Messages.importMessagesDirectory(__dirname);
 
@@ -362,7 +365,7 @@ export default class SettingsGenerator {
       settingData: this.settingData,
       objectSettingsData: this.objectSettingsData,
     });
-    const xml = js2xmlparser.parse('Package', packageObjectProps);
+    const xml = js2xmlparser().parse('Package', packageObjectProps);
     await this.writer.addToStore(xml, this.packageFilePath);
     await this.writer.finalize();
   }
@@ -394,7 +397,7 @@ export default class SettingsGenerator {
             allbusinessProcesses,
             this.capitalizeRecordTypes
           );
-          const xml = js2xmlparser.parse('CustomObject', fileContent);
+          const xml = js2xmlparser().parse('CustomObject', fileContent);
           return this.writer.addToStore(xml, path.join(objectsDir, upperFirst(item) + '.object'));
         })
       );
@@ -407,7 +410,7 @@ export default class SettingsGenerator {
         Object.entries(this.settingData).map(([item, value]) => {
           const typeName = upperFirst(item);
           const fname = typeName.replace('Settings', '');
-          const fileContent = js2xmlparser.parse(typeName, value);
+          const fileContent = js2xmlparser().parse(typeName, value);
           return this.writer.addToStore(fileContent, path.join(settingsDir, fname + '.settings'));
         })
       );

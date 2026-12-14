@@ -15,9 +15,7 @@
  */
 
 import * as nodeFs from 'node:fs';
-// yes, we're going to import it even though it might not be used.
-// the alternatives were all worse without top-level await (iife, runtime errors from something trying to use it before it's initialized)
-import * as memfs from 'memfs';
+import type * as memfs from 'memfs';
 import { isWeb } from '../util/isWeb';
 import type { VirtualFs } from './types';
 
@@ -25,7 +23,9 @@ export let fs: VirtualFs;
 
 export const getVirtualFs = (memfsVolume?: memfs.Volume): VirtualFs => {
   if (process.env.FORCE_MEMFS === 'true' || isWeb()) {
-    const memfsInstance = memfs.createFsFromVolume(memfsVolume ?? new memfs.Volume());
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps memfs off the startup path
+    const { createFsFromVolume, Volume } = require('memfs') as typeof memfs;
+    const memfsInstance = createFsFromVolume(memfsVolume ?? new Volume());
 
     // Start with memfs instance and only override problematic methods
     const webFs = {

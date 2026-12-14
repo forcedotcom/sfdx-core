@@ -15,13 +15,14 @@
  */
 
 import { Readable, Writable } from 'node:stream';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { Logger } from '../logger/logger';
 import { SfError } from '../sfError';
 import { StructuredWriter } from './structuredWriter';
 
 export class ZipWriter extends Writable implements StructuredWriter {
-  private zip = JSZip();
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps jszip off the startup path
+  private zip: JSZip = (require('jszip') as typeof JSZip)();
   private zipBuffer?: Buffer;
   private logger: Logger;
 

@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import Levenshtein from 'fast-levenshtein';
-
 /**
  * From the haystack, will find the closest value to the needle
  *
@@ -26,6 +24,8 @@ export const findSuggestion = (needle: string, haystack: string[]): string => {
   // keys closer to the index 0 will be a closer guess than keys indexed further from 0
   // an entry at 0 would be a direct match, an entry at 1 would be a single character off, etc.
   const index: string[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps fast-levenshtein off the startup path
+  const Levenshtein = require('fast-levenshtein') as typeof import('fast-levenshtein');
   haystack.map((hay) => {
     index[Levenshtein.get(needle, hay)] = hay;
   });

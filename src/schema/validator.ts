@@ -15,7 +15,7 @@
  */
 
 import * as path from 'node:path';
-import Ajv, { DefinedError } from 'ajv';
+import type { DefinedError } from 'ajv';
 import { AnyJson, JsonMap } from '@salesforce/ts-types';
 import { getJsonValuesByName, parseJsonMap } from '@salesforce/kit';
 import { fs } from '../fs/fs';
@@ -101,6 +101,8 @@ export class SchemaValidator {
     const schema = this.loadSync();
     const externalSchemas = this.loadExternalSchemas(schema);
 
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps ajv off the startup path
+    const { default: Ajv } = require('ajv') as typeof import('ajv');
     const ajv = new Ajv({
       allErrors: true,
       allowUnionTypes: true,

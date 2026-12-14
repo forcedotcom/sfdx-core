@@ -15,7 +15,7 @@
  */
 
 import { AnyJson, Dictionary } from '@salesforce/ts-types';
-import { compare } from 'semver';
+import compare from 'semver/functions/compare';
 import * as pjson from '../package.json';
 import { Logger } from './logger/logger';
 

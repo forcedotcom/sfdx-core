@@ -35,7 +35,6 @@ import {
 } from '@salesforce/ts-types';
 import { OAuth2Config, OAuth2, TokenResponse } from '@jsforce/jsforce-node';
 import Transport from '@jsforce/jsforce-node/lib/transport';
-import * as jwt from 'jsonwebtoken';
 import { fs } from '../fs/fs';
 import { Config } from '../config/config';
 import { ConfigAggregator } from '../config/configAggregator';
@@ -1400,7 +1399,8 @@ export class AuthInfo extends AsyncOptionalCreatable<AuthInfo.Options> {
     audienceUrl: string,
     privateKeyContents: string
   ): Promise<JsonMap> {
-    const jwtToken = jwt.sign(
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps jsonwebtoken off the startup path
+    const jwtToken = (require('jsonwebtoken') as typeof import('jsonwebtoken')).sign(
       {
         iss: clientId,
         sub: this.getUsername(),
