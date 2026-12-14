@@ -111,6 +111,12 @@ describe('AuthInfo DPoP', () => {
 
   beforeEach(() => {
     ({ keychain } = stubDpopKeyStore($$.SANDBOX));
+    // pin the REST API version so no `/services/data` version discovery request is made
+    process.env.SF_ORG_API_VERSION = '51.0';
+  });
+
+  afterEach(() => {
+    delete process.env.SF_ORG_API_VERSION;
   });
 
   describe('getAuthorizationUrl', () => {
