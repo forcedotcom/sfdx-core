@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797284763377,
+  "lastUpdate": 1797370218491,
   "repoUrl": "https://github.com/forcedotcom/sfdx-core",
   "entries": {
     "Logger Benchmarks - ubuntu-latest": [
@@ -50550,6 +50550,72 @@ window.BENCHMARK_DATA = {
             "range": "±198.03%",
             "unit": "ops/sec",
             "extra": "24 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "403b6b08a96e981eac9c440e99ef7ead3181f1ea",
+          "message": "fix(deps): bump semver from 7.6.0 to 7.8.6 in /examples\n\nBumps [semver](https://github.com/npm/node-semver) from 7.6.0 to 7.8.6.\n- [Release notes](https://github.com/npm/node-semver/releases)\n- [Changelog](https://github.com/npm/node-semver/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/npm/node-semver/compare/v7.6.0...v7.8.6)\n\n---\nupdated-dependencies:\n- dependency-name: semver\n  dependency-version: 7.8.6\n  dependency-type: indirect\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+          "timestamp": "2026-12-15T21:26:55Z",
+          "tree_id": "8d526aa5ee3a046b8250516b165b7cb7557c1cb8",
+          "url": "https://github.com/forcedotcom/sfdx-core/commit/403b6b08a96e981eac9c440e99ef7ead3181f1ea"
+        },
+        "date": 1797370208594,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "Child logger creation",
+            "value": 676131,
+            "range": "±0.42%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "Logging a string on root logger",
+            "value": 1236687,
+            "range": "±10.06%",
+            "unit": "ops/sec",
+            "extra": "61 samples"
+          },
+          {
+            "name": "Logging an object on root logger",
+            "value": 20160,
+            "range": "±211.36%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "Logging an object with a message on root logger",
+            "value": 703816,
+            "range": "±9.42%",
+            "unit": "ops/sec",
+            "extra": "59 samples"
+          },
+          {
+            "name": "Logging an object with a redacted prop on root logger",
+            "value": 437709,
+            "range": "±14.87%",
+            "unit": "ops/sec",
+            "extra": "54 samples"
+          },
+          {
+            "name": "Logging a nested 3-level object on root logger",
+            "value": 11804,
+            "range": "±205.16%",
+            "unit": "ops/sec",
+            "extra": "18 samples"
           }
         ]
       }
