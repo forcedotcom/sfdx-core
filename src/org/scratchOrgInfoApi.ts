@@ -164,6 +164,8 @@ const getAuthInfo = async (options: {
     timeout: options.timeout,
     delay: options.delay,
     retries: options.retries,
+    // An app that requires DPoP keeps rejecting a login without it, so retrying only delays the error.
+    retryIf: (error: unknown) => !(error instanceof Error && error.name === 'DpopRequiredForChildOrgError'),
   });
 
   if (options.retries) {
