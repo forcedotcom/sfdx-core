@@ -1,3 +1,12 @@
+## [9.8.3](https://github.com/forcedotcom/sfdx-core/compare/9.8.2...9.8.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** bump semver from 7.6.0 to 7.8.6 in /examples ([403b6b0](https://github.com/forcedotcom/sfdx-core/commit/403b6b08a96e981eac9c440e99ef7ead3181f1ea))
+
+
+
 ## [9.8.2](https://github.com/forcedotcom/sfdx-core/compare/9.8.1...9.8.2) (2026-12-16)
 
 
