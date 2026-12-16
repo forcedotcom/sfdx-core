@@ -78,7 +78,7 @@
     "pino-abstract-transport": "^1.2.0",
     "pino-pretty": "^11.3.0",
     "proper-lockfile": "^4.1.2",
-    "semver": "^7.8.0",
+    "semver": "^7.8.6",
     "ts-retry-promise": "^0.8.1",
     "zod": "^4.6.6"
   },
