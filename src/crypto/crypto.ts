@@ -137,6 +137,9 @@ const makeSecureBuffer = (password: string, encoding: CryptoEncoding): SecureBuf
   return newSb;
 };
 
+// Orgs are often created in parallel; share one keychain read instead of spawning one per org
+const pendingPasswordReads = new Map<string, Promise<CredType>>();
+
 /**
  * osxKeyChain promise wrapper.
  */
@@ -152,7 +155,9 @@ const keychainPromises = {
     const cacheKey = `${Global.DIR}:${service}:${account}`;
     const sb = Cache.get<SecureBuffer<string>>(cacheKey);
     if (!sb) {
-      return new Promise((resolve, reject): {} =>
+      const pending = pendingPasswordReads.get(cacheKey);
+      if (pending) return pending;
+      const read = new Promise<CredType>((resolve, reject): {} =>
         _keychain.getPassword({ service, account }, (err: Nullable<Error>, password?: string) => {
           if (err) return reject(err);
           const pwd = ensure(password, 'Expected the keychain password to be set');
@@ -160,7 +165,9 @@ const keychainPromises = {
           Cache.set(cacheKey, makeSecureBuffer(pwd, ENCODING[getCryptoVersion()]));
           return resolve({ username: account, password: pwd });
         })
-      );
+      ).finally(() => pendingPasswordReads.delete(cacheKey));
+      pendingPasswordReads.set(cacheKey, read);
+      return read;
     } else {
       // If the password is cached, we know the crypto version and encoding because it was
       // detected by the non-cache code path just above this.
